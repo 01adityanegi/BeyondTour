@@ -1,7 +1,4 @@
-"""
-Seed script — populates the Beyond Tour database with authentic Uttarakhand data.
-Run with: python -m app.seed_data  (from the project root)
-"""
+
 import sys
 import os
 import json
