@@ -1,5 +1,5 @@
-// BeyondTour Himalayan Offline & 2G Resilient Service Worker v3
-const CACHE_NAME = 'beyondtour-v3';
+// BeyondTour Himalayan Offline & 2G Resilient Service Worker v4
+const CACHE_NAME = 'beyondtour-v4';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -20,6 +20,9 @@ const PRECACHE_ASSETS = [
   '/destinations/?district=pithoragarh',
   '/destinations/?district=uttarkashi',
   '/static/manifest.json',
+  '/static/favicon.ico',
+  '/static/images/logo.png',
+  '/static/images/favicon-32x32.png',
   '/static/css/main.css',
   '/static/css/culture.css',
   '/static/js/tailwind-config.js',

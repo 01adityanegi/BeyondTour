@@ -4,7 +4,7 @@ from flask import render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
 from app.blueprints.guides import bp
 from app.extensions import db
-from app.models import Guide, Booking, Review, CultureEntry
+from app.models import Guide, Booking, Review, CultureEntry, GuideMessage, User
 
 from app.district_cards import get_guide_location_cards, get_district_search_terms
 
@@ -189,3 +189,172 @@ def book_guide(guide_id):
 
     flash(f'Booking request sent to {guide.name}! Reference ID: #{booking.id}.', 'success')
     return redirect(url_for('guides.detail', guide_id=guide.id))
+
+
+def _get_guide_for_user(user):
+    """Resolve the Guide profile linked to a logged-in user."""
+    guide = Guide.query.filter_by(user_id=user.id).first()
+    if not guide and user.name:
+        guide = Guide.query.filter(Guide.name.ilike(user.name)).first()
+    return guide
+
+
+@bp.route('/<int:guide_id>/message', methods=['GET', 'POST'])
+@login_required
+def message_guide(guide_id):
+    """In-site messaging page where travelers message a guide directly on Beyond Tour."""
+    guide = Guide.query.get_or_404(guide_id)
+
+    if request.method == 'POST':
+        msg_text = (request.form.get('message') or '').strip()
+        if not msg_text:
+            flash('Please enter a message before sending.', 'warning')
+            return redirect(url_for('guides.message_guide', guide_id=guide.id))
+
+        new_msg = GuideMessage(
+            guide_id=guide.id,
+            traveler_id=current_user.id,
+            sender_id=current_user.id,
+            sender_role='traveler',
+            message=msg_text,
+            is_read=False
+        )
+        db.session.add(new_msg)
+        db.session.commit()
+        flash(f'Message sent to {guide.name} on Beyond Tour.', 'success')
+        return redirect(url_for('guides.message_guide', guide_id=guide.id))
+
+    # Mark guide replies as read when traveler opens conversation
+    unread_replies = GuideMessage.query.filter_by(
+        guide_id=guide.id,
+        traveler_id=current_user.id,
+        sender_role='guide',
+        is_read=False
+    ).all()
+    if unread_replies:
+        for m in unread_replies:
+            m.is_read = True
+        db.session.commit()
+
+    messages = GuideMessage.query.filter_by(
+        guide_id=guide.id,
+        traveler_id=current_user.id
+    ).order_by(GuideMessage.created_at.asc()).all()
+
+    return render_template(
+        'guides/message.html',
+        guide=guide,
+        messages=messages,
+        title=f'Message {guide.name} — Beyond Tour'
+    )
+
+
+@bp.route('/inbox', methods=['GET', 'POST'])
+@login_required
+def guide_inbox():
+    """In-site messaging inbox: Guides reply to travelers; Travelers view their guide chats."""
+    guide_profile = _get_guide_for_user(current_user)
+    is_guide_mode = (current_user.role == 'guide') or (guide_profile is not None)
+
+    if is_guide_mode:
+        if not guide_profile:
+            # Auto-provision a basic Guide profile if user has role='guide'
+            guide_profile = Guide(
+                user_id=current_user.id,
+                name=current_user.name,
+                region='kumaon',
+                district=current_user.home_city or 'Nainital',
+                daily_rate=2200,
+                languages=json.dumps(['Hindi', 'English']),
+                specialties=json.dumps(['Cultural Walks', 'Himalayan Treks']),
+                bio=current_user.bio or 'Local guide on Beyond Tour.',
+                profile_image='/static/images/guides/default_guide.jpg',
+                status='live'
+            )
+            db.session.add(guide_profile)
+            db.session.commit()
+
+        if request.method == 'POST':
+            traveler_id = request.form.get('traveler_id', type=int)
+            reply_text = (request.form.get('message') or '').strip()
+            if not traveler_id or not reply_text:
+                flash('Please select a traveler and enter your reply.', 'warning')
+                return redirect(url_for('guides.guide_inbox', traveler_id=traveler_id))
+
+            reply_msg = GuideMessage(
+                guide_id=guide_profile.id,
+                traveler_id=traveler_id,
+                sender_id=current_user.id,
+                sender_role='guide',
+                message=reply_text,
+                is_read=False
+            )
+            db.session.add(reply_msg)
+            db.session.commit()
+            flash('Reply sent to traveler on Beyond Tour.', 'success')
+            return redirect(url_for('guides.guide_inbox', traveler_id=traveler_id))
+
+        all_msgs = GuideMessage.query.filter_by(guide_id=guide_profile.id).order_by(GuideMessage.created_at.desc()).all()
+        threads_map = {}
+        for m in all_msgs:
+            if m.traveler_id not in threads_map:
+                threads_map[m.traveler_id] = {
+                    'traveler': m.traveler,
+                    'last_message': m,
+                    'unread_count': 0
+                }
+            if m.sender_role == 'traveler' and not m.is_read:
+                threads_map[m.traveler_id]['unread_count'] += 1
+
+        threads = list(threads_map.values())
+        active_traveler_id = request.args.get('traveler_id', type=int)
+        if not active_traveler_id and threads:
+            active_traveler_id = threads[0]['traveler'].id
+
+        active_traveler = User.query.get(active_traveler_id) if active_traveler_id else None
+        active_messages = []
+        if active_traveler:
+            unread = GuideMessage.query.filter_by(
+                guide_id=guide_profile.id,
+                traveler_id=active_traveler.id,
+                sender_role='traveler',
+                is_read=False
+            ).all()
+            if unread:
+                for m in unread:
+                    m.is_read = True
+                db.session.commit()
+            active_messages = GuideMessage.query.filter_by(
+                guide_id=guide_profile.id,
+                traveler_id=active_traveler.id
+            ).order_by(GuideMessage.created_at.asc()).all()
+
+        return render_template(
+            'guides/inbox.html',
+            is_guide_mode=True,
+            guide=guide_profile,
+            threads=threads,
+            active_traveler=active_traveler,
+            active_messages=active_messages,
+            title='Guide Messages Inbox — Beyond Tour'
+        )
+
+    # Traveler mode: show all guides this traveler has messaged
+    my_msgs = GuideMessage.query.filter_by(traveler_id=current_user.id).order_by(GuideMessage.created_at.desc()).all()
+    guide_threads_map = {}
+    for m in my_msgs:
+        if m.guide_id not in guide_threads_map:
+            guide_threads_map[m.guide_id] = {
+                'guide': m.guide,
+                'last_message': m,
+                'unread_count': 0
+            }
+        if m.sender_role == 'guide' and not m.is_read:
+            guide_threads_map[m.guide_id]['unread_count'] += 1
+
+    return render_template(
+        'guides/inbox.html',
+        is_guide_mode=False,
+        guide_threads=list(guide_threads_map.values()),
+        title='My Guide Messages — Beyond Tour'
+    )

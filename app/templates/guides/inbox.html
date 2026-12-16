@@ -1,0 +1,175 @@
+{% extends '_base.html' %}
+{% block title %}{{ title or 'Messages — Beyond Tour' }}{% endblock %}
+{% block meta_description %}In-site messaging hub connecting Uttarakhand travelers and local guides exclusively on Beyond Tour.{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+    <div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pine/10 border border-pine/20 text-pine text-[11px] font-bold uppercase tracking-wider mb-2">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+        <span>On-Site Messaging · Beyond Tour Only</span>
+      </div>
+      <h1 class="font-serif text-3xl sm:text-4xl font-bold text-charcoal">
+        {{ 'Guide Messages Inbox' if is_guide_mode else 'My Guide Conversations' }}
+      </h1>
+      <p class="text-xs sm:text-sm text-charcoal/65 mt-1">
+        {{ 'View traveler inquiries and reply directly using Beyond Tour.' if is_guide_mode else 'Chat with verified Uttarakhand local guides directly on Beyond Tour.' }}
+      </p>
+    </div>
+
+    <a href="{{ url_for('guides.index') }}"
+       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface border border-stone/70 text-xs font-bold text-charcoal hover:text-terracotta hover:border-terracotta transition-colors self-start sm:self-auto">
+      <i data-lucide="compass" class="w-4 h-4 text-terracotta"></i>
+      <span>Browse Local Guides</span>
+    </a>
+  </div>
+
+  {% if is_guide_mode %}
+  <!-- GUIDE INBOX VIEW -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left: Traveler Threads -->
+    <div class="lg:col-span-4 bg-surface rounded-3xl border border-stone/60 shadow-card overflow-hidden">
+      <div class="px-5 py-4 bg-ivory/60 border-b border-stone/50 flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-charcoal/70">Traveler Threads</span>
+        <span class="text-[11px] font-semibold text-terracotta">{{ threads|length }}</span>
+      </div>
+
+      {% if threads %}
+      <div class="divide-y divide-stone/40 max-h-[540px] overflow-y-auto">
+        {% for t in threads %}
+        <a href="{{ url_for('guides.guide_inbox', traveler_id=t.traveler.id) }}"
+           class="block p-4 transition-colors {{ 'bg-terracotta/10 border-l-4 border-terracotta' if active_traveler and active_traveler.id == t.traveler.id else 'hover:bg-ivory/70' }}">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="font-serif font-bold text-sm text-charcoal truncate">{{ t.traveler.name }}</span>
+            {% if t.unread_count > 0 %}
+            <span class="px-2 py-0.5 rounded-full bg-terracotta text-white text-[10px] font-bold">{{ t.unread_count }} new</span>
+            {% endif %}
+          </div>
+          <p class="text-xs text-charcoal/65 line-clamp-1">{{ t.last_message.message }}</p>
+          <span class="text-[10px] text-charcoal/45 mt-1 block">{{ t.last_message.created_at.strftime('%d %b, %I:%M %p') }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-8 text-center">
+        <i data-lucide="inbox" class="w-8 h-8 text-charcoal/30 mx-auto mb-2"></i>
+        <p class="text-xs text-charcoal/60">No traveler messages yet. Travelers can message you from your guide profile.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right: Active Chat & Reply Form -->
+    <div class="lg:col-span-8 bg-surface rounded-3xl border border-stone/60 shadow-card overflow-hidden flex flex-col">
+      {% if active_traveler %}
+      <div class="px-6 py-4 bg-ivory/60 border-b border-stone/50 flex items-center justify-between">
+        <div>
+          <h2 class="font-serif text-lg font-bold text-charcoal">{{ active_traveler.name }}</h2>
+          <p class="text-[11px] text-charcoal/60">{{ active_traveler.home_city or 'Traveler on Beyond Tour' }}</p>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-pine/10 text-pine text-[10px] font-bold uppercase tracking-wider">Site-Only Reply</span>
+      </div>
+
+      <div class="p-6 space-y-4 min-h-[340px] max-h-[460px] overflow-y-auto bg-ivory/30">
+        {% for m in active_messages %}
+          {% if m.sender_role == 'guide' %}
+          <div class="flex justify-end">
+            <div class="max-w-[80%] bg-pine text-white rounded-2xl rounded-br-sm px-4 py-3 shadow-xs">
+              <div class="flex items-center justify-between gap-4 mb-1 text-[10px] text-white/80">
+                <span class="font-bold">You ({{ guide.name }})</span>
+                <span>{{ m.created_at.strftime('%d %b, %I:%M %p') }}</span>
+              </div>
+              <p class="text-sm leading-relaxed whitespace-pre-line">{{ m.message }}</p>
+            </div>
+          </div>
+          {% else %}
+          <div class="flex justify-start">
+            <div class="max-w-[80%] bg-surface border border-stone/60 text-charcoal rounded-2xl rounded-bl-sm px-4 py-3 shadow-xs">
+              <div class="flex items-center justify-between gap-4 mb-1 text-[10px] text-charcoal/55">
+                <span class="font-bold text-terracotta">{{ active_traveler.name }} · Traveler</span>
+                <span>{{ m.created_at.strftime('%d %b, %I:%M %p') }}</span>
+              </div>
+              <p class="text-sm leading-relaxed whitespace-pre-line">{{ m.message }}</p>
+            </div>
+          </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <form method="POST" action="{{ url_for('guides.guide_inbox') }}" class="p-4 sm:p-5 bg-surface border-t border-stone/50">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="traveler_id" value="{{ active_traveler.id }}">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <textarea name="message" rows="2" required
+                    placeholder="Reply to {{ active_traveler.name }} directly on Beyond Tour..."
+                    class="flex-1 bg-ivory border border-stone rounded-2xl px-4 py-3 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta resize-none"></textarea>
+          <button type="submit"
+                  class="px-6 py-3 rounded-2xl bg-pine hover:bg-charcoal text-white text-xs sm:text-sm font-bold shadow-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer self-end sm:self-stretch">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>Send Reply</span>
+          </button>
+        </div>
+      </form>
+      {% else %}
+      <div class="p-12 text-center my-auto">
+        <i data-lucide="message-circle" class="w-10 h-10 text-charcoal/30 mx-auto mb-3"></i>
+        <h2 class="font-serif text-xl font-bold text-charcoal mb-1">Select a Traveler Conversation</h2>
+        <p class="text-xs text-charcoal/60">When travelers message you from your guide profile, their messages appear here for on-site replies.</p>
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+
+  {% else %}
+  <!-- TRAVELER CONVERSATIONS VIEW -->
+  {% if guide_threads %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for gt in guide_threads %}
+    <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-6 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center gap-3 mb-4">
+          <img src="{{ gt.guide.profile_image or url_for('static', filename='images/guides/default_guide.jpg') }}"
+               alt="{{ gt.guide.name }}"
+               class="w-12 h-12 rounded-2xl object-cover border border-stone/50">
+          <div class="min-w-0">
+            <h2 class="font-serif font-bold text-lg text-charcoal truncate">{{ gt.guide.name }}</h2>
+            <p class="text-xs text-charcoal/60 truncate">{{ gt.guide.district }} · ₹{{ gt.guide.daily_rate or 2200 }}/day</p>
+          </div>
+          {% if gt.unread_count > 0 %}
+          <span class="ml-auto px-2 py-0.5 rounded-full bg-terracotta text-white text-[10px] font-bold">{{ gt.unread_count }} new</span>
+          {% endif %}
+        </div>
+        <div class="p-3 rounded-2xl bg-ivory border border-stone/50 mb-4">
+          <p class="text-xs text-charcoal/80 line-clamp-2">{{ gt.last_message.message }}</p>
+          <span class="text-[10px] text-charcoal/45 mt-1 block">{{ gt.last_message.created_at.strftime('%d %b, %I:%M %p') }}</span>
+        </div>
+      </div>
+
+      <a href="{{ url_for('guides.message_guide', guide_id=gt.guide.id) }}"
+         class="w-full py-2.5 px-4 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold text-center transition-colors inline-flex items-center justify-center gap-2">
+        <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+        <span>Open Chat</span>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-surface rounded-3xl border border-stone/60 p-12 text-center max-w-lg mx-auto">
+    <i data-lucide="messages-square" class="w-10 h-10 text-terracotta mx-auto mb-3"></i>
+    <h2 class="font-serif text-2xl font-bold text-charcoal mb-2">No guide conversations yet</h2>
+    <p class="text-xs text-charcoal/65 mb-6">Explore verified Uttarakhand guides and send them a message directly on Beyond Tour.</p>
+    <a href="{{ url_for('guides.index') }}"
+       class="px-6 py-3 rounded-full bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold transition-colors inline-flex items-center gap-2">
+      <span>Find a Local Guide</span>
+      <i data-lucide="arrow-right" class="w-4 h-4"></i>
+    </a>
+  </div>
+  {% endif %}
+  {% endif %}
+
+</div>
+{% endblock %}

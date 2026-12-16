@@ -94,12 +94,19 @@
             <span class="text-[11px] uppercase tracking-widest text-charcoal/50 block md:text-right">Guiding Rate</span>
             <span class="text-3xl font-bold text-charcoal font-serif">₹{{ guide.daily_rate|format_number }} <span class="text-sm font-normal text-charcoal/60">/ day</span></span>
           </div>
-          <button type="button"
-                  @click="openModal({ id: {{ guide.id }}, name: '{{ guide.name|replace('\'', '\\\'') }}', rate: {{ guide.daily_rate or 2400 }}, district: '{{ guide.district or '' }}' })"
-                  class="px-6 py-3 bg-terracotta hover:bg-terracotta-dark text-white font-semibold text-sm rounded-xl transition-all shadow-md hover:shadow-lg inline-flex items-center gap-2 cursor-pointer">
-            <i data-lucide="calendar" class="w-4 h-4"></i>
-            <span>Book this Guide</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <a href="{{ url_for('guides.message_guide', guide_id=guide.id) }}"
+               class="px-5 py-3 bg-pine hover:bg-charcoal text-white font-semibold text-sm rounded-xl transition-all shadow-sm inline-flex items-center gap-2">
+              <i data-lucide="message-square" class="w-4 h-4"></i>
+              <span>Message Guide</span>
+            </a>
+            <button type="button"
+                    @click="openModal({ id: {{ guide.id }}, name: '{{ guide.name|replace('\'', '\\\'') }}', rate: {{ guide.daily_rate or 2400 }}, district: '{{ guide.district or '' }}' })"
+                    class="px-6 py-3 bg-terracotta hover:bg-terracotta-dark text-white font-semibold text-sm rounded-xl transition-all shadow-md hover:shadow-lg inline-flex items-center gap-2 cursor-pointer">
+              <i data-lucide="calendar" class="w-4 h-4"></i>
+              <span>Book this Guide</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

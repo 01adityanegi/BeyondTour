@@ -7,7 +7,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash
 from app.blueprints.auth import bp
 from app.extensions import db, limiter
-from app.models import User
+from app.models import User, Guide
 
 # Firebase Admin SDK stub / integration
 try:
@@ -92,51 +92,213 @@ def login():
 
 
 # ---------------------------------------------------------------------------
-# Sign Up
+# Sign Up (4 Role-Specific Pages + Shared Role Hub)
 # ---------------------------------------------------------------------------
-@bp.route('/signup', methods=['GET', 'POST'])
-@limiter.limit("15 per minute")
-def signup():
+SIGNUP_ROLES = {
+    'traveler': {
+        'slug': 'traveler',
+        'db_role': 'tourist',
+        'label': 'Traveler',
+        'short_label': 'Traveler',
+        'title': 'Traveler Sign Up',
+        'subtitle': 'Plan AI itineraries, book verified homestays, and message local guides directly.',
+        'icon': 'compass',
+        'badge': 'Explore Uttarakhand',
+        'cta': 'Create Traveler Account',
+    },
+    'hotel-owner': {
+        'slug': 'hotel-owner',
+        'db_role': 'hotel_owner',
+        'label': 'Hotel Owner',
+        'short_label': 'Hotel Owner',
+        'title': 'Hotel & Homestay Owner Sign Up',
+        'subtitle': 'List your Himalayan homestay, boutique lodge, or eco-resort and manage bookings.',
+        'icon': 'building-2',
+        'badge': 'Hospitality Partner',
+        'cta': 'Create Hotel Owner Account',
+    },
+    'local-business': {
+        'slug': 'local-business',
+        'db_role': 'local_business',
+        'label': 'Local Business',
+        'short_label': 'Local Business',
+        'title': 'Local Business & Artisan Sign Up',
+        'subtitle': 'Showcase your Pahadi cafe, craft workshop, cultural experience, or local shop.',
+        'icon': 'store',
+        'badge': 'Local Enterprise',
+        'cta': 'Create Local Business Account',
+    },
+    'guide': {
+        'slug': 'guide',
+        'db_role': 'guide',
+        'label': 'Local Guide',
+        'short_label': 'Guide',
+        'title': 'Local Guide Sign Up',
+        'subtitle': 'Create your verified guide profile and reply directly to traveler messages on Beyond Tour.',
+        'icon': 'map',
+        'badge': 'Verified Guide Network',
+        'cta': 'Create Guide Account',
+    },
+}
+
+DB_ROLE_TO_SLUG = {
+    'tourist': 'traveler',
+    'traveler': 'traveler',
+    'hotel_owner': 'hotel-owner',
+    'hotel-owners': 'hotel-owner',
+    'local_business': 'local-business',
+    'business': 'local-business',
+    'guide': 'guide',
+}
+
+
+def _resolve_role_slug(raw_role):
+    key = (raw_role or 'traveler').strip().lower()
+    if key in SIGNUP_ROLES:
+        return key
+    return DB_ROLE_TO_SLUG.get(key, 'traveler')
+
+
+def _handle_signup(role_slug='traveler'):
     if current_user.is_authenticated:
         return redirect(url_for('main.index'))
 
+    active_slug = _resolve_role_slug(request.args.get('role') or role_slug)
+    role_cfg = SIGNUP_ROLES[active_slug]
+
     if request.method == 'POST':
+        posted_role = request.form.get('role') or active_slug
+        active_slug = _resolve_role_slug(posted_role)
+        role_cfg = SIGNUP_ROLES[active_slug]
+        db_role = role_cfg['db_role']
+
         name = request.form.get('name', '').strip()
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
-        role = request.form.get('role', 'tourist')
+        home_city = request.form.get('home_city', '').strip()
+        district = request.form.get('district', '').strip() or 'Nainital'
+        region = request.form.get('region', 'kumaon').strip().lower()
+        if region not in ('kumaon', 'garhwal'):
+            region = 'kumaon'
+        business_name = request.form.get('business_name', '').strip()
+        bio_input = request.form.get('bio', '').strip()
+        languages_input = request.form.get('languages', '').strip()
+        specialties_input = request.form.get('specialties', '').strip()
+        daily_rate = request.form.get('daily_rate', type=int) or 2200
 
-        # Restrict role assignment to tourist or business (admin is manually set)
-        if role not in ['tourist', 'business']:
-            role = 'tourist'
+        if not name or not email:
+            flash('Please enter your full name and email address.', 'danger')
+            return render_template(
+                'auth/signup.html',
+                title=f"{role_cfg['title']} — Beyond Tour",
+                active_role=active_slug,
+                role_cfg=role_cfg,
+                signup_roles=SIGNUP_ROLES,
+                prefill_name=name,
+                prefill_email=email,
+            )
 
         # Server-side password policy validation
         is_valid, err_msg = validate_password_strength(password)
         if not is_valid:
             flash(err_msg, 'danger')
-            return render_template('auth/signup.html', title='Join Beyond Tour', prefill_name=name, prefill_email=email, prefill_role=role)
+            return render_template(
+                'auth/signup.html',
+                title=f"{role_cfg['title']} — Beyond Tour",
+                active_role=active_slug,
+                role_cfg=role_cfg,
+                signup_roles=SIGNUP_ROLES,
+                prefill_name=name,
+                prefill_email=email,
+            )
 
         if User.query.filter_by(email=email).first():
             flash('This email address is already registered. Please sign in.', 'warning')
             return redirect(url_for('auth.login'))
 
+        user_bio = bio_input or (f"{business_name} ({district})" if business_name else '')
         user = User(
             name=name,
             email=email,
-            role=role,
+            role=db_role,
             auth_provider='local',
             email_verified=False,
+            home_city=home_city or district,
+            bio=user_bio,
             interests='["trekking", "culture", "food"]'
         )
         user.set_password(password)
         db.session.add(user)
+        db.session.flush()
+
+        # If registering as a Guide, create a linked Guide profile so travelers can message them on-site
+        if db_role == 'guide':
+            langs = [l.strip() for l in languages_input.split(',') if l.strip()] if languages_input else ['Hindi', 'English']
+            specs = [s.strip() for s in specialties_input.split(',') if s.strip()] if specialties_input else ['Cultural Walks', 'Himalayan Treks']
+            guide_profile = Guide(
+                user_id=user.id,
+                name=name,
+                specialties=json.dumps(specs),
+                languages=json.dumps(langs),
+                bio=bio_input or f"Verified local guide based in {district}, {region.capitalize()}, available for personalized cultural and mountain journeys.",
+                daily_rate=daily_rate,
+                region=region,
+                district=district,
+                districts_served=district,
+                profile_image='/static/images/guides/default_guide.jpg',
+                verified=False,
+                years_experience=1,
+                status='live',
+            )
+            db.session.add(guide_profile)
+
         db.session.commit()
 
         login_user(user)
-        flash(f'Account created successfully! Welcome to Beyond Tour, {name}. Please verify your email to unlock all features.', 'success')
+        flash(f'Account created as {role_cfg["label"]}! Welcome to Beyond Tour, {name}.', 'success')
+        if db_role == 'guide':
+            return redirect(url_for('guides.guide_inbox'))
+        if db_role in ('hotel_owner', 'local_business'):
+            return redirect(url_for('business_dashboard.index'))
         return redirect(url_for('main.index'))
 
-    return render_template('auth/signup.html', title='Join Beyond Tour')
+    return render_template(
+        'auth/signup.html',
+        title=f"{role_cfg['title']} — Beyond Tour",
+        active_role=active_slug,
+        role_cfg=role_cfg,
+        signup_roles=SIGNUP_ROLES,
+    )
+
+
+@bp.route('/signup', methods=['GET', 'POST'])
+@limiter.limit("15 per minute")
+def signup():
+    return _handle_signup('traveler')
+
+
+@bp.route('/signup/traveler', methods=['GET', 'POST'])
+@limiter.limit("15 per minute")
+def signup_traveler():
+    return _handle_signup('traveler')
+
+
+@bp.route('/signup/hotel-owner', methods=['GET', 'POST'])
+@limiter.limit("15 per minute")
+def signup_hotel_owner():
+    return _handle_signup('hotel-owner')
+
+
+@bp.route('/signup/local-business', methods=['GET', 'POST'])
+@limiter.limit("15 per minute")
+def signup_local_business():
+    return _handle_signup('local-business')
+
+
+@bp.route('/signup/guide', methods=['GET', 'POST'])
+@limiter.limit("15 per minute")
+def signup_guide():
+    return _handle_signup('guide')
 
 
 # ---------------------------------------------------------------------------

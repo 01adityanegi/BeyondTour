@@ -51,7 +51,7 @@ function initLivingCultureDirectory() {
     peaksGroup: null,
 
     // Yatra stage selection state
-    activeYatraStageNumber: (nandaYatraData.live_yatra_status && nandaYatraData.live_yatra_status.active_stage_number) || 9,
+    activeYatraStageNumber: (nandaYatraData.live_yatra_status && nandaYatraData.live_yatra_status.active_stage_number) || 18,
     yatraRulesOpen: false,
 
     // Modals state
@@ -545,6 +545,14 @@ function initLivingCultureDirectory() {
 
         return true;
       });
+    },
+
+    get upcomingFestivals() {
+      return this.filteredFestivals.filter(f => (f.event_status || 'upcoming') !== 'previous');
+    },
+
+    get previousFestivals() {
+      return this.filteredFestivals.filter(f => f.event_status === 'previous');
     },
 
     get activeYatraStage() {

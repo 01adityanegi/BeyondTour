@@ -23,7 +23,7 @@ class User(BaseModel, UserMixin):
     name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(200), unique=True, nullable=False)
     password_hash = db.Column(db.String(256))
-    role = db.Column(db.String(20), default='tourist')  # tourist | business | admin
+    role = db.Column(db.String(30), default='tourist')  # tourist | hotel_owner | local_business | guide | business | admin
     auth_provider = db.Column(db.String(20), default='local')
     avatar_url = db.Column(db.String(500))
     email_verified = db.Column(db.Boolean, default=False)
@@ -357,6 +357,25 @@ class Booking(BaseModel):
     status = db.Column(db.String(20), default='pending')  # pending | confirmed | cancelled
     message = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+# ---------------------------------------------------------------------------
+# In-Site Guide Messaging (Traveler <-> Guide, strictly on Beyond Tour)
+# ---------------------------------------------------------------------------
+class GuideMessage(BaseModel):
+    __tablename__ = 'guide_messages'
+    id = db.Column(db.Integer, primary_key=True)
+    guide_id = db.Column(db.Integer, db.ForeignKey('guides.id'), nullable=False, index=True)
+    traveler_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    sender_role = db.Column(db.String(20), nullable=False)  # traveler | guide
+    message = db.Column(db.Text, nullable=False)
+    is_read = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    guide = db.relationship('Guide', backref=db.backref('messages', lazy='dynamic'))
+    traveler = db.relationship('User', foreign_keys=[traveler_id])
+    sender = db.relationship('User', foreign_keys=[sender_id])
 
 
 # ---------------------------------------------------------------------------

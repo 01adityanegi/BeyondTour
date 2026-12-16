@@ -33,7 +33,7 @@ def log_audit(action, target_type, target_id, details=None):
 @bp.route('/')
 @login_required
 def index():
-    if current_user.role not in ['business', 'admin']:
+    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'admin']:
         flash('Business account required.', 'warning')
         return redirect(url_for('main.index'))
 
@@ -69,7 +69,7 @@ def index():
 @bp.route('/hotel/new', methods=['POST'])
 @login_required
 def hotel_new():
-    if current_user.role not in ['business', 'admin']:
+    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'admin']:
         abort(403)
 
     default_dest = Destination.query.first()
@@ -296,7 +296,7 @@ ALLOWED_VID_EXTS = {'mp4', 'webm', 'mov', 'm4v'}
 @bp.route('/festivals/upload-media', methods=['POST'])
 @login_required
 def festival_upload_media():
-    if current_user.role not in ['business', 'admin']:
+    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'admin']:
         return jsonify({'error': 'Guide or business account required'}), 403
 
     upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'festivals')
@@ -362,7 +362,7 @@ def festival_upload_media():
 @bp.route('/festivals/new', methods=['GET', 'POST'])
 @login_required
 def festival_new():
-    if current_user.role not in ['business', 'admin']:
+    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'admin']:
         flash('Guide credentials required to publish cultural festivals and events.', 'warning')
         return redirect(url_for('main.index'))
 

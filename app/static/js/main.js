@@ -1,10 +1,4 @@
-/**
- * Beyond Tour — Core Site-wide JavaScript
- * Manages Lucide icons, HTMX integration, scroll reveals, service worker,
- * network status monitoring, deferred image loading, and emergency SOS alerts.
- */
 
-// Initialize Lucide stroke-based icons site-wide
 function initLucide() {
   if (window.lucide && typeof window.lucide.createIcons === 'function') {
     try {

@@ -1,7 +1,4 @@
-/**
- * Beyond Tour — Traditional Arts & Handicrafts Controller
- * Manages craft gallery modals, high-res previews, and regional filtering.
- */
+
 
 function initArtHub() {
   if (typeof Alpine === 'undefined') return;

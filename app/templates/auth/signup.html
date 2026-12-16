@@ -1,25 +1,58 @@
 {% extends '_base.html' %}
-{% block title %}Sign up — Beyond Tour{% endblock %}
-{% block meta_description %}Join Beyond Tour to discover authentic Uttarakhand culture, plan AI itineraries, and book local stays.{% endblock %}
+{% block title %}{{ title or 'Sign up — Beyond Tour' }}{% endblock %}
+{% block meta_description %}Join Beyond Tour as a Traveler, Hotel Owner, Local Business, or Verified Guide.{% endblock %}
 
 {% block content %}
-<div class="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6">
-  <div class="w-full max-w-md">
+{% set current_role = active_role or 'traveler' %}
+{% set cfg = role_cfg or signup_roles['traveler'] %}
+<div class="min-h-[85vh] flex items-center justify-center py-10 px-4 sm:px-6">
+  <div class="w-full max-w-xl">
 
     <!-- Header -->
-    <div class="text-center mb-8">
+    <div class="text-center mb-6">
       <div class="w-16 h-16 rounded-2xl bg-pine flex items-center justify-center mx-auto mb-3 shadow-md p-2 border border-stone/20">
         <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Beyond Tour Logo" class="w-full h-full object-contain">
       </div>
-      <h1 class="font-serif text-3xl font-bold text-charcoal">Join Beyond Tour</h1>
-      <p class="text-charcoal/60 text-xs mt-1">Begin your journey beyond the standard trail</p>
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-terracotta/10 border border-terracotta/20 text-terracotta text-[11px] font-bold uppercase tracking-wider mb-2">
+        <i data-lucide="{{ cfg.icon }}" class="w-3.5 h-3.5"></i>
+        <span>{{ cfg.badge }}</span>
+      </span>
+      <h1 class="font-serif text-3xl font-bold text-charcoal">{{ cfg.title }}</h1>
+      <p class="text-charcoal/65 text-xs sm:text-sm mt-1 max-w-md mx-auto">{{ cfg.subtitle }}</p>
+    </div>
+
+    <!-- 4 Role-Specific Signup Page Tabs -->
+    <div class="mb-5">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-charcoal/55 text-center mb-2.5">Choose Your Account Type (4 Dedicated Signup Pages)</p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <a href="{{ url_for('auth.signup_traveler') }}"
+           class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-center transition-all {{ 'bg-terracotta text-white border-terracotta shadow-sm' if current_role == 'traveler' else 'bg-surface text-charcoal/80 border-stone/60 hover:border-terracotta/50 hover:text-terracotta' }}">
+          <i data-lucide="compass" class="w-4 h-4"></i>
+          <span class="text-xs font-bold leading-tight">Traveler</span>
+        </a>
+        <a href="{{ url_for('auth.signup_hotel_owner') }}"
+           class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-center transition-all {{ 'bg-terracotta text-white border-terracotta shadow-sm' if current_role == 'hotel-owner' else 'bg-surface text-charcoal/80 border-stone/60 hover:border-terracotta/50 hover:text-terracotta' }}">
+          <i data-lucide="building-2" class="w-4 h-4"></i>
+          <span class="text-xs font-bold leading-tight">Hotel Owner</span>
+        </a>
+        <a href="{{ url_for('auth.signup_local_business') }}"
+           class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-center transition-all {{ 'bg-terracotta text-white border-terracotta shadow-sm' if current_role == 'local-business' else 'bg-surface text-charcoal/80 border-stone/60 hover:border-terracotta/50 hover:text-terracotta' }}">
+          <i data-lucide="store" class="w-4 h-4"></i>
+          <span class="text-xs font-bold leading-tight">Local Business</span>
+        </a>
+        <a href="{{ url_for('auth.signup_guide') }}"
+           class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-center transition-all {{ 'bg-terracotta text-white border-terracotta shadow-sm' if current_role == 'guide' else 'bg-surface text-charcoal/80 border-stone/60 hover:border-terracotta/50 hover:text-terracotta' }}">
+          <i data-lucide="map" class="w-4 h-4"></i>
+          <span class="text-xs font-bold leading-tight">Local Guide</span>
+        </a>
+      </div>
     </div>
 
     <!-- Signup Card -->
-    <div class="bg-surface rounded-card shadow-card border border-stone/50 p-8 sm:p-10"
+    <div class="bg-surface rounded-card shadow-card border border-stone/50 p-7 sm:p-9"
          x-data="{
            method: 'email',
-           role: 'tourist',
+           role: '{{ current_role }}',
            password: '',
            get isPasswordLong() { return this.password.length >= 8; },
            get hasNumber() { return /\d/.test(this.password); },
@@ -41,7 +74,7 @@
          }">
 
       <!-- One-Click Google Signup (Icon-Only) -->
-      <div class="flex justify-center mb-6">
+      <div class="flex justify-center mb-5">
         <form action="{{ url_for('auth.google_auth') }}" method="POST">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit"
@@ -59,13 +92,13 @@
       </div>
 
       <!-- Divider -->
-      <div class="relative flex items-center justify-center mb-6">
+      <div class="relative flex items-center justify-center mb-5">
         <div class="border-t border-stone/50 w-full"></div>
         <span class="bg-surface px-3 text-[11px] uppercase tracking-wider text-charcoal/40 font-semibold absolute">Or register with</span>
       </div>
 
       <!-- Auth Method Tabs -->
-      <div class="grid grid-cols-2 gap-2 p-1 bg-ivory rounded-xl border border-stone/50 mb-6 text-xs font-medium">
+      <div class="grid grid-cols-2 gap-2 p-1 bg-ivory rounded-xl border border-stone/50 mb-5 text-xs font-medium">
         <button type="button" @click="method = 'email'"
                 :class="method === 'email' ? 'bg-surface text-charcoal font-semibold shadow-sm' : 'text-charcoal/60 hover:text-charcoal'"
                 class="py-2 rounded-lg transition-all flex items-center justify-center gap-1.5">
@@ -81,39 +114,85 @@
       </div>
 
       <!-- Form 1: Email + Password Registration -->
-      <form method="POST" x-show="method === 'email'" class="space-y-4">
+      <form method="POST" action="{{ request.path }}" x-show="method === 'email'" class="space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-        <!-- Role Selection -->
-        <div>
-          <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">I am registering as</label>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer text-xs transition-colors"
-                   :class="role === 'tourist' ? 'border-terracotta bg-terracotta/5 font-semibold text-charcoal' : 'border-stone/60 text-charcoal/70'">
-              <input type="radio" name="role" value="tourist" x-model="role" class="accent-terracotta">
-              <span>Tourist / Traveler</span>
-            </label>
-            <label class="flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer text-xs transition-colors"
-                   :class="role === 'business' ? 'border-terracotta bg-terracotta/5 font-semibold text-charcoal' : 'border-stone/60 text-charcoal/70'">
-              <input type="radio" name="role" value="business" x-model="role" class="accent-terracotta">
-              <span>Business / Host</span>
-            </label>
-          </div>
-        </div>
+        <input type="hidden" name="role" value="{{ current_role }}">
 
         <div>
           <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Full Name</label>
-          <input type="text" name="name" required
-                 placeholder="Priya Sharma"
+          <input type="text" name="name" required value="{{ prefill_name or '' }}"
+                 placeholder="{{ 'Rohan Bisht' if current_role == 'guide' else ('Himalayan Pine Homestay' if current_role == 'hotel-owner' else ('Kumaon Craft Studio' if current_role == 'local-business' else 'Priya Sharma')) }}"
                  class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta">
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Email Address</label>
-          <input type="email" name="email" required
-                 placeholder="priya@example.com"
+          <input type="email" name="email" required value="{{ prefill_email or '' }}"
+                 placeholder="you@example.com"
                  class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta">
         </div>
+
+        {% if current_role == 'traveler' %}
+        <div>
+          <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Home City <span class="text-charcoal/40 font-normal">(Optional)</span></label>
+          <input type="text" name="home_city"
+                 placeholder="e.g. Delhi, Dehradun, Mumbai"
+                 class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta">
+        </div>
+        {% elif current_role in ['hotel-owner', 'local-business'] %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">{{ 'Property / Homestay Name' if current_role == 'hotel-owner' else 'Business / Shop Name' }}</label>
+            <input type="text" name="business_name" required
+                   placeholder="{{ 'Deodar Mist Homestay' if current_role == 'hotel-owner' else 'Pahadi Aipan Collective' }}"
+                   class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">District</label>
+            <input type="text" name="district" required
+                   placeholder="e.g. Nainital, Almora, Chamoli"
+                   class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta">
+          </div>
+        </div>
+        {% elif current_role == 'guide' %}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Primary District</label>
+            <input type="text" name="district" required
+                   placeholder="e.g. Almora"
+                   class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Region</label>
+            <select name="region" class="w-full bg-ivory border border-stone rounded-xl px-3 py-2.5 text-sm text-charcoal focus:outline-none focus:border-terracotta">
+              <option value="kumaon">Kumaon</option>
+              <option value="garhwal">Garhwal</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Daily Rate (₹)</label>
+            <input type="number" name="daily_rate" min="500" step="100" value="2200"
+                   class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal focus:outline-none focus:border-terracotta">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Languages Spoken</label>
+            <input type="text" name="languages" placeholder="Hindi, English, Kumaoni"
+                   class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Specialties</label>
+            <input type="text" name="specialties" placeholder="Treks, Temple Heritage, Birding"
+                   class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Short Bio <span class="text-charcoal/40 font-normal">(Shown to travelers messaging you)</span></label>
+          <textarea name="bio" rows="2" placeholder="Share your trekking experience, local routes, and cultural knowledge..."
+                    class="w-full bg-ivory border border-stone rounded-xl px-4 py-2 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta"></textarea>
+        </div>
+        {% endif %}
 
         <div>
           <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Create Password</label>
@@ -135,8 +214,8 @@
         </div>
 
         <button type="submit" :disabled="!isPasswordLong || !hasNumber"
-                class="w-full py-3.5 bg-terracotta hover:bg-terracotta-hover disabled:opacity-50 text-white text-sm font-semibold rounded-full transition-colors shadow-sm mt-4">
-          Create Free Account
+                class="w-full py-3.5 bg-terracotta hover:bg-terracotta-hover disabled:opacity-50 text-white text-sm font-semibold rounded-full transition-colors shadow-sm mt-4 cursor-pointer">
+          {{ cfg.cta }}
         </button>
       </form>
 

@@ -33,6 +33,10 @@ def index():
     db_festivals = CultureEntry.query.filter_by(entry_type='festival').order_by(CultureEntry.created_at.desc()).all()
     for ge in db_festivals:
         if ge.slug and ge.slug not in existing_slugs:
+            date_str = f"{ge.event_date or ''} {ge.when_celebrated or ''}"
+            is_future_2027 = '2027' in date_str
+            is_dec_2026 = (ge.month_number == 12) and ('2026' in date_str or '2027' not in date_str)
+            is_upcoming = is_future_2027 or is_dec_2026 or (ge.month_number is None)
             guide_fest_dict = {
                 'id': ge.slug or f"fest-{ge.id}",
                 'slug': ge.slug or f"fest-{ge.id}",
@@ -68,9 +72,14 @@ def index():
                     f"Curated by local guide {ge.guide_name}" if ge.guide_name else "Living mountain folklore"
                 ],
                 'is_guide_curated': True,
-                'is_happening_soon': bool(ge.is_happening_soon)
+                'event_status': 'upcoming' if is_upcoming else 'previous',
+                'is_new': False,
+                'is_happening_soon': bool(is_upcoming and (ge.month_number in (12, 1)))
             }
-            all_featured_festivals.insert(0, guide_fest_dict)
+            if is_upcoming:
+                all_featured_festivals.insert(0, guide_fest_dict)
+            else:
+                all_featured_festivals.append(guide_fest_dict)
             existing_slugs.add(ge.slug)
 
     enriched_featured = []

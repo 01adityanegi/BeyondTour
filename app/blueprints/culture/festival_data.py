@@ -506,6 +506,311 @@ The pilgrimage is guided by a miraculous four-horned ram (Chausingha Khadu) born
         'where_to_experience': 'From Nauti Temple (Karnaprayag) through Wan village, Bedni Bugyal, Roopkund, and culminating at Homkund lake at the foot of Mount Trishul.',
         'when_celebrated': '5–23 September 2026 (Bhadrapada Shukla Paksha; Homkund on 19 September 2026)',
         'local_tips': 'Pilgrims must maintain strict ecological purity. No leather items or synthetic plastics are permitted beyond Bedni Bugyal. High-altitude fitness and warm layering are mandatory.'
+    },
+    {
+        'id': 'tehri-lake-festival',
+        'slug': 'tehri-lake-festival',
+        'title': 'Tehri Lake Water Sports & Cultural Festival',
+        'subtitle': 'Himalayan Adventure, Folk Nights & Lakeside Heritage',
+        'region': 'garhwal',
+        'region_name': 'Garhwal',
+        'district': 'Tehri Garhwal',
+        'location': 'Koti Colony, Tehri Lake, Garhwal',
+        'map_location_key': 'tehri',
+        'category': 'Seasonal Cultural & Adventure Event',
+        'type_key': 'fairs',
+        'season': 'winter',
+        'season_name': 'Winter / Lakeside (18–21 Dec)',
+        'date_display': '18 – 21 December 2026 (Winter Lakeside Edition)',
+        'date_note': 'Held every December along the emerald waters of Tehri Reservoir with national kayaking and Garhwali folk evenings.',
+        'verified': True,
+        'is_new': True,
+        'is_happening_soon': True,
+        'event_status': 'upcoming',
+        'image': '/static/images/destinations/tehri_lake.jpg',
+        'image_attribution': 'Uttarakhand Tourism / Tehri Lake Archive',
+        'short_story': 'Set against the sweeping turquoise expanse of Tehri Lake, this winter festival blends Himalayan water sports—kayaking, jet-skiing, and rowing—with vibrant Garhwali Pandav Nritya, local millet cuisine stalls, and lakeside cultural evenings.',
+        'full_story': """Against the dramatic backdrop of snow-dusted Garhwal ridges, the Tehri Lake Water Sports & Cultural Festival transforms Koti Colony into a lively celebration of mountain adventure and regional heritage.
+
+During the day, athletes and travellers gather for kayaking sprints, dragon-boat races, parasailing, and floating jetty walks across the vast Bhagirathi reservoir. As dusk settles over the water, the amphitheatre comes alive with traditional dhol-damau rhythms, Garhwali folk ballads, and local artisan exhibitions showcasing handwoven woollens and organic hill produce.
+
+It is one of Uttarakhand's premier winter-season gatherings, offering both adrenaline and an intimate introduction to Tehri's displaced-valley cultural memory.""",
+        'visitor_experience': [
+            'Kayaking, rowing & dragon-boat races',
+            'Garhwali folk music & Pandav Nritya evenings',
+            'Lakeside Pahadi food & millet stalls',
+            'Handloom & Ringal craft bazaar',
+            'Sunset boat cruises on Tehri Reservoir'
+        ],
+        'cultural_significance': 'Bridges modern eco-adventure tourism with traditional Garhwali performing arts and village artisan livelihoods.',
+        'where_to_experience': 'Koti Colony Floating Marina & Tehri Lake Promenade, New Tehri.',
+        'when_celebrated': '18 – 21 December 2026 (Winter Lakeside Edition)',
+        'local_tips': 'Carry a windproof jacket for evening breezes off the lake. Book floating huts or New Tehri homestays in advance.'
+    },
+    {
+        'id': 'nainital-winter-carnival',
+        'slug': 'nainital-winter-carnival',
+        'title': 'Nainital Winter Carnival',
+        'subtitle': 'Year-End Lakefront Cultural & Heritage Celebration',
+        'region': 'kumaon',
+        'region_name': 'Kumaon',
+        'district': 'Nainital',
+        'location': 'Mall Road & Flats Ground, Nainital',
+        'map_location_key': 'nainital',
+        'category': 'Seasonal Winter Festival',
+        'type_key': 'festivals',
+        'season': 'winter',
+        'season_name': 'Winter / Year-End (25–31 Dec)',
+        'date_display': '25 – 31 December 2026 (Annual Year-End Carnival)',
+        'date_note': 'Annual 7-day winter carnival around Naini Lake featuring Chholiya processions, star-gazing, and Kumaoni crafts.',
+        'verified': True,
+        'is_new': True,
+        'is_happening_soon': True,
+        'event_status': 'upcoming',
+        'image': '/static/images/festivals/kumaoni_diwali.jpg',
+        'image_attribution': 'Nainital Cultural Committee / Kumaon Archive',
+        'short_story': 'Every December, Nainital\'s misty lakefront glows with lanterns, Kumaoni Chholiya sword-dancers, heritage walks, boating regattas, and local Pahadi food fairs celebrating the crisp Himalayan winter.',
+        'full_story': """The Nainital Winter Carnival turns the historic hill town around Naini Lake into a week-long celebration of Kumaoni arts, mountain adventure, and year-end warmth.
+
+The Flats Ground and Mall Road host daily cultural parades led by Chholiya dancers, folk singers performing Jhora and Chanchari, and local women's collectives serving hot Bhatt ki Churkani, Madua rotis, and roasted Bal Mithai. Visitors can join heritage architecture walks, night-sky astronomy sessions at Snow View, and traditional wooden yacht regattas on the lake.""",
+        'visitor_experience': [
+            'Chholiya & Jhora folk dance parades',
+            'Naini Lake winter boat regatta',
+            'Kumaoni heritage food & craft stalls',
+            'Guided colonial & temple heritage walks',
+            'Clear-sky Himalayan stargazing'
+        ],
+        'cultural_significance': 'Showcases Kumaon\'s winter folk repertoire while supporting local hill artisans and community homestays during the peak snow-season.',
+        'where_to_experience': 'The Flats Ground, Mall Road, and Naina Devi Temple Promenade, Nainital.',
+        'when_celebrated': '25 – 31 December 2026 (Annual Year-End Carnival)',
+        'local_tips': 'Temperatures drop near freezing after sunset; layer up with woollens and enjoy hot ginger-tulsi chai along Bara Bazar.'
+    },
+    {
+        'id': 'auli-winter-festival',
+        'slug': 'auli-winter-festival',
+        'title': 'Auli Winter Sports & Snow Festival',
+        'subtitle': 'Alpine Skiing, Snow Craft & Garhwali Folk Evenings',
+        'region': 'garhwal',
+        'region_name': 'Garhwal',
+        'district': 'Chamoli',
+        'location': 'Auli Slopes (2,800 m), Joshimath, Chamoli',
+        'map_location_key': 'chamoli',
+        'category': 'Seasonal Snow & Mountain Event',
+        'type_key': 'seasonal',
+        'season': 'winter',
+        'season_name': 'Peak Winter / Snow (15–22 Jan)',
+        'date_display': '15 – 22 January 2027 (Peak Snow Edition)',
+        'date_note': 'Held amid fresh January snowfall on Auli\'s oak-lined slopes facing Nanda Devi.',
+        'verified': True,
+        'is_new': True,
+        'is_happening_soon': True,
+        'event_status': 'upcoming',
+        'image': '/static/images/destinations/auli.jpg',
+        'image_attribution': 'Garhwal Alpine Archive / Chamoli',
+        'short_story': 'High above Joshimath with uninterrupted views of Nanda Devi, Auli\'s Winter Festival celebrates alpine skiing, snow-sculpture competitions, and warm Garhwali bonfire folk nights.',
+        'full_story': """Surrounded by ancient oak and deodar forests with the towering 7,816-metre peak of Nanda Devi on the horizon, Auli hosts Uttarakhand's flagship winter snow gathering every January.
+
+Skilled skiers and beginners alike take to the groomed slopes for slalom races and snowboarding showcases, while local youth and village troupes from Joshimath and Urgam Valley gather around bonfires for traditional Chanchari songs and hot Himalayan herbal teas.""",
+        'visitor_experience': [
+            'National & amateur alpine skiing events',
+            'Auli Gondola & snow-ridge panoramas',
+            'Bonfire Garhwali folk music nights',
+            'Snow-sculpture & photography trails',
+            'Warm Pahadi cuisine & woolen craft stalls'
+        ],
+        'cultural_significance': 'Combines high-altitude Himalayan winter sport heritage with Chamoli\'s Bhotia and Garhwali winter hospitality.',
+        'where_to_experience': 'Auli Ski Slopes & GMVN Meadow, above Joshimath, Chamoli.',
+        'when_celebrated': '15 – 22 January 2027 (Peak Snow Edition)',
+        'local_tips': 'Take the Joshimath–Auli ropeway early in the morning for clear Nanda Devi views before afternoon clouds roll in.'
+    },
+    {
+        'id': 'basantotsav-dehradun',
+        'slug': 'basantotsav-dehradun',
+        'title': 'Basantotsav — Vasant Panchami Cultural Fair',
+        'subtitle': 'Spring Blossom Exhibition, Classical Music & Folk Heritage',
+        'region': 'garhwal',
+        'region_name': 'Garhwal',
+        'district': 'Dehradun',
+        'location': 'Raj Bhavan Lawns & Parade Ground, Dehradun',
+        'map_location_key': 'dehradun',
+        'category': 'Spring Festival & Cultural Fair',
+        'type_key': 'festivals',
+        'season': 'spring',
+        'season_name': 'Early Spring / Vasant (11–13 Feb)',
+        'date_display': '11 – 13 February 2027 (Vasant Panchami)',
+        'date_note': 'Celebrated annually on Vasant Panchami to herald spring with Himalayan floriculture and folk arts.',
+        'verified': True,
+        'is_new': True,
+        'is_happening_soon': False,
+        'event_status': 'upcoming',
+        'image': '/static/images/destinations/valley_of_flowers.jpg',
+        'image_attribution': 'Dehradun Cultural Heritage Archive',
+        'short_story': 'Heralding the arrival of spring in the Doon Valley, Basantotsav showcases hundreds of rare Himalayan flora varieties, Aipan art workshops, and classical-folk fusion performances.',
+        'full_story': """Basantotsav marks the vibrant transition from Himalayan winter to spring on Vasant Panchami. Dressed in auspicious shades of yellow, visitors stroll through fragrant floral pavilions, bonsai galleries, and organic honey and herb stalls from across Uttarakhand's thirteen districts.
+
+Evenings feature classical sitar recitals, Jaunsari and Garhwali folk dances, and live demonstrations by master Aipan and wood-carving artisans.""",
+        'visitor_experience': [
+            'Himalayan floriculture & rare orchid displays',
+            'Live Aipan & Ringal craft workshops',
+            'Jaunsari & Garhwali folk dance performances',
+            'Organic mountain honey & herb bazaar',
+            'Traditional yellow Basant sweets & snacks'
+        ],
+        'cultural_significance': 'Celebrates Uttarakhand\'s botanical biodiversity alongside spring folk traditions.',
+        'where_to_experience': 'Raj Bhavan Gardens & Cultural Grounds, Dehradun.',
+        'when_celebrated': '11 – 13 February 2027 (Vasant Panchami)',
+        'local_tips': 'Morning hours offer the best light for floral photography and quieter access to artisan stalls.'
+    },
+    {
+        'id': 'rishikesh-yoga-festival',
+        'slug': 'rishikesh-yoga-festival',
+        'title': 'International Yoga & Ganga Mahotsav',
+        'subtitle': 'Sacred Riverfront Yoga, Meditation & Vedic Chanting',
+        'region': 'garhwal',
+        'region_name': 'Garhwal',
+        'district': 'Tehri / Rishikesh',
+        'location': 'Parmarth Niketan & Swargashram Ghats, Rishikesh',
+        'map_location_key': 'rishikesh',
+        'category': 'Spiritual & Wellness Festival',
+        'type_key': 'festivals',
+        'season': 'spring',
+        'season_name': 'Spring / Ganga Ghats (1–7 Mar)',
+        'date_display': '1 – 7 March 2027 (Annual Riverfront Week)',
+        'date_note': 'Held every March along the sacred Ganga banks in Rishikesh with global yoga teachers and evening Ganga Aarti.',
+        'verified': True,
+        'is_new': True,
+        'is_happening_soon': False,
+        'event_status': 'upcoming',
+        'image': '/static/images/destinations/rishikesh.jpg',
+        'image_attribution': 'Rishikesh Ganga Heritage Archive',
+        'short_story': 'On the serene banks of the Ganga at the foothills of Garhwal, this week-long gathering unites sunrise Hatha and Kundalini yoga sessions, Ayurvedic wisdom talks, and soul-stirring evening Ganga Aarti.',
+        'full_story': """Every March, Rishikesh—revered as the Yoga Capital of the World—welcomes practitioners, musicians, and seekers to the banks of the emerald Ganga. From dawn pranayama beside Laxman Jhula to afternoon Kirtan and Vedic philosophy dialogues, the festival immerses visitors in Uttarakhand's living spiritual heritage.
+
+Each evening culminates in a grand Ganga Aarti illuminated by hundreds of brass lamps, conch shells, and Himalayan bhajans.""",
+        'visitor_experience': [
+            'Sunrise yoga & pranayama on Ganga ghats',
+            'Evening Maha Ganga Aarti with lamps & chants',
+            'Ayurveda & Himalayan wellness workshops',
+            'Classical flute & sacred Kirtan concerts',
+            'Sattvic Garhwali vegetarian meals'
+        ],
+        'cultural_significance': 'Preserves Rishikesh\'s centuries-old ashram and Vedic learning traditions on the banks of the Ganga.',
+        'where_to_experience': 'Parmarth Niketan, Swargashram, and Triveni Ghat, Rishikesh.',
+        'when_celebrated': '1 – 7 March 2027 (Annual Riverfront Week)',
+        'local_tips': 'Register early for sunrise riverfront sessions and dress modestly when attending ashram ceremonies.'
+    },
+    {
+        'id': 'bissu-mela-chakrata',
+        'slug': 'bissu-mela-chakrata',
+        'title': 'Bissu Mela — Jaunsar-Bawar Harvest Fair',
+        'subtitle': 'Traditional Thoda Archery Dance & Tribal Spring Heritage',
+        'region': 'garhwal',
+        'region_name': 'Garhwal',
+        'district': 'Dehradun / Chakrata',
+        'location': 'Chakrata & Lakhamandal, Jaunsar-Bawar, Garhwal',
+        'map_location_key': 'chakrata',
+        'category': 'Traditional Fair & Folk Heritage',
+        'type_key': 'fairs',
+        'season': 'spring',
+        'season_name': 'Spring Harvest / Baisakhi (13–16 Apr)',
+        'date_display': '13 – 16 April 2027 (Baisakhi Harvest Fair)',
+        'date_note': 'Celebrated across Jaunsar-Bawar villages during Baisakhi to honour Mahasu Devta and the spring harvest.',
+        'verified': True,
+        'is_new': True,
+        'is_happening_soon': False,
+        'event_status': 'upcoming',
+        'image': '/static/images/culture/chholiya_dance.jpg',
+        'image_attribution': 'Jaunsar-Bawar Cultural Collective',
+        'short_story': 'The grandest spring fair of the Jaunsar-Bawar highlands, famous for the martial Thoda bow-and-arrow dance, ornate silver jewellery, and vibrant village gatherings in honour of Mahasu Devta.',
+        'full_story': """Bissu Mela is the heartbeat of Jaunsar-Bawar's spring calendar. Villagers from Chakrata, Hanol, and Lakhamandal gather in ceremonial woollen coats (jhaggas) and intricate silver ornaments to celebrate the wheat harvest and seek blessings from Mahasu Devta.
+
+The highlight of the fair is Thoda—an ancient martial folk dance performed with wooden bows and blunted arrows to the thunderous beat of dhol and ranasingha horns, symbolizing chivalry and community unity.""",
+        'visitor_experience': [
+            'Traditional Thoda martial archery dance',
+            'Jaunsari silver jewellery & woollen attire',
+            'Mahasu Devta temple processions',
+            'Harul & Raso folk song circles',
+            'Authentic highland village hospitality'
+        ],
+        'cultural_significance': 'Safeguards the distinct Jaunsar-Bawar tribal heritage, martial folklore, and Mahasu Devta devotion.',
+        'where_to_experience': 'Chakrata Meadows, Hanol Mahasu Temple, and Lakhamandal, Dehradun district.',
+        'when_celebrated': '13 – 16 April 2027 (Baisakhi Harvest Fair)',
+        'local_tips': 'Combine your visit with a trip to the ancient stone temples of Lakhamandal and Tiger Falls near Chakrata.'
+    },
+    {
+        'id': 'harela-festival',
+        'slug': 'harela-festival',
+        'title': 'Harela Festival — Kumaon\'s Green Monsoon New Year',
+        'subtitle': 'Sacred Sprouting of Seven Grains & Ecological Renewal',
+        'region': 'kumaon',
+        'region_name': 'Kumaon',
+        'district': 'Almora / Nainital',
+        'location': 'Almora, Nainital & Kumaon Villages',
+        'map_location_key': 'almora',
+        'category': 'Seasonal Ecological & Folk Festival',
+        'type_key': 'seasonal',
+        'season': 'monsoon',
+        'season_name': 'Monsoon / Shravan Sankranti (16 Jul)',
+        'date_display': '16 July 2027 (Shravan Sankranti)',
+        'date_note': 'Celebrated on the first day of Shravan (mid-July) when golden-green grain shoots are worshipped and trees are planted.',
+        'verified': True,
+        'is_new': True,
+        'is_happening_soon': False,
+        'event_status': 'upcoming',
+        'image': '/static/images/festivals/phool_dei.jpg',
+        'image_attribution': 'Kumaon Eco-Heritage Archive',
+        'short_story': 'One of Uttarakhand\'s most beloved ecological festivals: families sow seven sacred grains indoors in the dark for ten days, then bless elders with the bright yellow-green Harela shoots while planting new saplings across the hills.',
+        'full_story': """Harela, meaning 'Day of Green', marks the arrival of the monsoon and the agrarian new year in Kumaon. Ten days before Shravan Sankranti, households prepare small baskets of rich soil and sow barley, wheat, maize, mustard, and pulses in a dark room so the shoots emerge luminous and golden-green.
+
+On Harela morning, clay idols (Dikaras) of Shiva-Parvati are worshipped, and elders place fresh Harela shoots on the heads of family members with blessings for prosperity. Across Almora, Nainital, and Pithoragarh, communities also host mass tree-planting drives to honour the mountain forests.""",
+        'visitor_experience': [
+            'Sacred Dikara clay-idol worship',
+            'Traditional Harela blessing rituals',
+            'Community Himalayan tree-planting drives',
+            'Festive Pahadi sweets & puas',
+            'Kumaoni monsoon folk songs'
+        ],
+        'cultural_significance': 'A timeless ecological festival linking household ritual directly to seed diversity and forest conservation.',
+        'where_to_experience': 'Almora old town mohallas, Jageshwar Valley, and Nainital villages.',
+        'when_celebrated': '16 July 2027 (Shravan Sankranti)',
+        'local_tips': 'Stay in a Kumaoni village homestay around mid-July to witness morning Harela rituals and taste homemade sweet puas.'
+    },
+    {
+        'id': 'ghee-sankranti-olgia',
+        'slug': 'ghee-sankranti-olgia',
+        'title': 'Ghee Sankranti (Olgia) — Harvest Gratitude Festival',
+        'subtitle': 'Traditional Dairy Blessing, Bedu Rotis & Monsoon Abundance',
+        'region': 'kumaon',
+        'region_name': 'Kumaon',
+        'district': 'Champawat / Pithoragarh',
+        'location': 'Champawat, Pithoragarh & Garhwal Valleys',
+        'map_location_key': 'champawat',
+        'category': 'Folk & Agrarian Tradition',
+        'type_key': 'folk_culture',
+        'season': 'monsoon',
+        'season_name': 'Monsoon / Bhadon Sankranti (17 Aug)',
+        'date_display': '17 August 2027 (Bhadon Sankranti)',
+        'date_note': 'Observed across both Kumaon and Garhwal on Bhadon Sankranti with fresh ghee, stuffed bedu rotis, and village gifts (olag).',
+        'verified': True,
+        'is_new': True,
+        'is_happening_soon': False,
+        'event_status': 'upcoming',
+        'image': '/static/images/culture/kumaoni_cuisine.jpg',
+        'image_attribution': 'Pahadi Culinary & Folk Archive',
+        'short_story': 'Known as Olgia in Kumaon and Ghee Tyohar in Garhwal, this joyful agrarian festival celebrates lush monsoon crops and healthy cattle by applying fresh ghee to the forehead and sharing hot urad-stuffed bedu rotis.',
+        'full_story': """Ghee Sankranti—called Olgia in Kumaon—is a deeply rooted thanksgiving celebration held when the Himalayan monsoon has nourished the terraced fields and alpine pastures.
+
+Artisans and farmers traditionally exchange 'olag' (seasonal gifts of fresh produce, dairy, and handcrafted tools), while households prepare crisp urad-dal stuffed bedu rotis served generously with freshly churned mountain ghee and wild bhang ki chutney. Applying a drop of pure ghee on children's foreheads symbolizes health, vitality, and abundance.""",
+        'visitor_experience': [
+            'Authentic urad-stuffed bedu rotis with mountain ghee',
+            'Traditional Olag community gift exchange',
+            'Monsoon terraced-field walks',
+            'Village folk songs and hospitality'
+        ],
+        'cultural_significance': 'Celebrates the symbiotic bond between mountain agriculture, livestock care, and artisan reciprocity.',
+        'where_to_experience': 'Champawat, Lohaghat, Pithoragarh, and rural Garhwal homestays.',
+        'when_celebrated': '17 August 2027 (Bhadon Sankranti)',
+        'local_tips': 'Ask your homestay host for freshly made bedu roti with roasted hemp-seed (bhang) chutney.'
     }
 ]
 
@@ -972,6 +1277,96 @@ CULTURAL_MAP_LOCATIONS = [
         'crafts': ['Brahma Kamal Sanctuary'],
         'description': 'The Last Location! Glacial lake at the foot of Mount Trishul where the Chausingha Khadu is released.',
         'vendor_name': 'Trishul Glacial Sanctuary'
+    },
+    {
+        'id': 'tehri',
+        'name': 'Tehri Lake (Koti Colony)',
+        'region': 'Garhwal',
+        'division': 'Garhwal',
+        'type': 'festival',
+        'lat': 30.3782,
+        'lng': 78.4803,
+        'x': 28,
+        'y': 36,
+        'festivals': ['Tehri Lake Water Sports & Cultural Festival'],
+        'crafts': ['Garhwali Handloom & Ringal Craft'],
+        'description': 'Emerald Himalayan reservoir hosting December water sports, Pandav Nritya evenings, and lakeside heritage stalls.',
+        'vendor_name': 'Tehri Lakeside Cultural Collective'
+    },
+    {
+        'id': 'chamoli',
+        'name': 'Auli (Joshimath)',
+        'region': 'Garhwal',
+        'division': 'Garhwal',
+        'type': 'festival',
+        'lat': 30.5318,
+        'lng': 79.5668,
+        'x': 51,
+        'y': 28,
+        'festivals': ['Auli Winter Sports & Snow Festival'],
+        'crafts': ['Bhotia Woolens & Alpine Crafts'],
+        'description': 'High-altitude oak and snow slopes overlooking Nanda Devi, hosting January winter sports and Garhwali bonfire folk nights.',
+        'vendor_name': 'Joshimath & Auli Alpine Guild'
+    },
+    {
+        'id': 'dehradun',
+        'name': 'Dehradun',
+        'region': 'Garhwal',
+        'division': 'Garhwal',
+        'type': 'both',
+        'lat': 30.3165,
+        'lng': 78.0322,
+        'x': 20,
+        'y': 42,
+        'festivals': ['Basantotsav — Vasant Panchami Cultural Fair'],
+        'crafts': ['Aipan Art & Organic Mountain Honey'],
+        'description': 'Doon Valley capital hosting the February Basantotsav floriculture exhibition and spring folk arts.',
+        'vendor_name': 'Doon Valley Artisan Collective'
+    },
+    {
+        'id': 'rishikesh',
+        'name': 'Rishikesh',
+        'region': 'Garhwal',
+        'division': 'Garhwal',
+        'type': 'festival',
+        'lat': 30.1033,
+        'lng': 78.2948,
+        'x': 25,
+        'y': 50,
+        'festivals': ['International Yoga & Ganga Mahotsav'],
+        'crafts': ['Vedic Heritage & Sattvic Cuisine'],
+        'description': 'Sacred Ganga riverfront ghats hosting March sunrise yoga, classical music, and Maha Ganga Aarti.',
+        'vendor_name': 'Swargashram & Ganga Heritage Trust'
+    },
+    {
+        'id': 'chakrata',
+        'name': 'Chakrata (Jaunsar-Bawar)',
+        'region': 'Garhwal',
+        'division': 'Garhwal',
+        'type': 'festival',
+        'lat': 30.7016,
+        'lng': 77.8696,
+        'x': 16,
+        'y': 26,
+        'festivals': ['Bissu Mela — Jaunsar-Bawar Harvest Fair'],
+        'crafts': ['Jaunsari Silverware & Woolens'],
+        'description': 'Highland home of the spring Bissu Mela, martial Thoda archery dance, and Mahasu Devta devotion.',
+        'vendor_name': 'Jaunsar-Bawar Cultural Collective'
+    },
+    {
+        'id': 'champawat',
+        'name': 'Champawat',
+        'region': 'Kumaon',
+        'division': 'Kumaon',
+        'type': 'festival',
+        'lat': 29.3361,
+        'lng': 80.0910,
+        'x': 76,
+        'y': 68,
+        'festivals': ['Ghee Sankranti (Olgia)'],
+        'crafts': ['Stone Temple Architecture & Pahadi Dairy'],
+        'description': 'Historic Chand-era capital celebrating Ghee Sankranti (Olgia) with urad-stuffed bedu rotis and harvest gratitude.',
+        'vendor_name': 'Champawat Heritage Samiti'
     }
 ]
 
@@ -1005,8 +1400,8 @@ NANDA_RAJ_JAT_YATRA = {
     'total_duration_days': '19 – 22 Days',
     'upcoming_yatra_dates': '5 September 2026 – 23 September 2026',
     'culmination_date': '19 September 2026 (Nanda Ashtami / Bhadrapada Shukla Ashtami)',
-    'last_conducted_yatra': '18 August – 6 September 2014 (Homkund on 3 September 2014)',
-    'cycle_status': '12-Year Cycle (Last: 2014 · Current: 2026–2027 Mahakumbh)',
+    'last_conducted_yatra': '5 – 23 September 2026 (Previous: 18 Aug – 6 Sep 2014)',
+    'cycle_status': '12-Year Cycle (Completed: Sep 2026 · Previous: 2014 · Next: 2038)',
     'auspicious_window': 'Bhadrapada Shukla Paksha (Pratipada to Ashtami and Dashami)',
     'max_altitude_m': 4850,  # Jurangali Pass
     'max_altitude_label': '4,850 m (15,912 ft) at Jurangali Pass',
@@ -1056,26 +1451,27 @@ There, after the sacred Maha-Yajna, the tears flow freely as the maternal farewe
         "and cultural boundaries."
     ),
 
-    # Live Yatra Status & Checkpoint Progress ("Where Yatra Reach")
+    # Completed 2026 Yatra Status & Checkpoint Archive
     'live_yatra_status': {
-        'active_stage_number': 9,
-        'current_stage_name': 'Stage 9: Wan Village (2,438 m)',
-        'stage_date': '13 September 2026',
-        'yatra_window': '5 – 23 September 2026',
+        'is_completed': True,
+        'active_stage_number': 18,
+        'current_stage_name': 'Completed — All 18 Stages Concluded (Sutol & Ghat Return)',
+        'stage_date': '23 September 2026 (Homkund Culmination on 19 September 2026)',
+        'yatra_window': '5 – 23 September 2026 (Completed)',
         'culmination_date': '19 September 2026 (Nanda Ashtami at Homkund)',
-        'current_location_tag': 'The Last Inhabited Village on Earth',
-        'status_headline': 'Procession Gathered at the Shrine of Latu Devta in Wan Village',
+        'current_location_tag': '2026 Pilgrimage Successfully Concluded',
+        'status_headline': '2026 Shri Nanda Devi Raj Jat Yatra Completed — Returned Safely After Homkund Culmination',
         'status_description': (
-            'The holy procession has arrived at Wan village after covering 105 kilometers across the lower mountain valleys. '
-            'Devotees are offering night prayers at the temple of Latu Devta (the divine brother of Nanda Devi). '
-            'Tomorrow at dawn, the pilgrimage crosses into the alpine wilderness where shoes, leather items, and modern conveniences '
-            'are left behind as pilgrims walk barefoot toward Gairoli Patal and Bedni Bugyal.'
+            'The 2026 Shri Nanda Devi Raj Jat Yatra concluded on 23 September 2026 after completing all 280 kilometers across 18 sacred stages. '
+            'On Nanda Ashtami (19 September 2026), the concluding Maha-Hawan was performed at Homkund (4,061 m) beneath Mount Trishul, '
+            'where the sacred four-horned ram (Chausingha Khadu) was released into the eternal snows before pilgrims descended via Sutol and Ghat. '
+            'The next 12-year Himalayan Mahakumbh will take place in 2038.'
         ),
-        'kilometers_covered': 105,
-        'remaining_kilometers': 175,
-        'next_staging_camp': 'Stage 10: Gairoli Patal (2,800 m) & Bedni Bugyal (3,354 m)',
-        'altitude_warning': 'Approaching high-altitude alpine zone. Nighttime temperatures drop to 2°C; oxygen saturation decreases.',
-        'last_location_destination': 'Homkund Lake (4,061 m) at the base of Mount Trishul (19 September 2026)'
+        'kilometers_covered': 280,
+        'remaining_kilometers': 0,
+        'next_staging_camp': 'Next 12-Year Raj Jat Cycle: 2038 (Every 12 Years)',
+        'altitude_warning': '2026 Yatra has ended. High-altitude trails beyond Bedni Bugyal are now closed for winter snow.',
+        'last_location_destination': 'Homkund Lake (4,061 m) at the base of Mount Trishul (Culminated 19 September 2026)'
     },
 
     # The Last Location & Final Destination Spotlight
@@ -1320,8 +1716,44 @@ There, after the sacred Maha-Yajna, the tears flow freely as the maternal farewe
 }
 
 
+PREVIOUS_EVENT_SLUGS = {
+    'rishi-muni-maharaj-mela',
+    'dyara-bugyal-makha-holi',
+    'jauljibi-fair',
+    'hill-jatra',
+    'kumaoni-holi',
+    'nanda-devi-mela',
+    'egaas-bagwal',
+    'phool-dei',
+    'kandali-festival',
+    'syalde-bikhauti',
+    'nanda-devi-raj-jat',
+}
+
+HAPPENING_SOON_SLUGS = {
+    'tehri-lake-festival',
+    'nainital-winter-carnival',
+    'uttarayani-kauthig',
+    'bada-haat-mela',
+    'auli-winter-festival',
+}
+
+
 def get_all_festivals():
-    return FEATURED_FESTIVALS
+    """Return featured festivals with explicit upcoming/previous status, sorted upcoming first."""
+    enriched = []
+    for fest in FEATURED_FESTIVALS:
+        item = dict(fest)
+        slug = item.get('slug')
+        if 'event_status' not in item:
+            item['event_status'] = 'previous' if slug in PREVIOUS_EVENT_SLUGS else 'upcoming'
+        if 'is_happening_soon' not in item:
+            item['is_happening_soon'] = slug in HAPPENING_SOON_SLUGS
+        item.setdefault('is_new', False)
+        enriched.append(item)
+    # Show new & upcoming events first, then previous events
+    enriched.sort(key=lambda f: (0 if f.get('event_status') == 'upcoming' else 1, 0 if f.get('is_new') else 1))
+    return enriched
 
 
 def get_nanda_raj_jat_yatra():
