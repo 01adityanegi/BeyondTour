@@ -792,12 +792,12 @@ The Dhari Devi temple complex, the Triyuginarayan temple, and the village temple
                 hotel_type='homestay',
                 district='Almora',
                 destination_id=almora.id,
-                price_min=1400,
-                price_max=2500,
+                price_min=4000,
+                price_max=5500,
                 amenities='["wifi", "parking", "mountain-view", "bonfire", "meals-included", "temple-trail", "garden"]',
                 images='["/static/images/hotels/ghumakkad_stay_jageshwar.jpg"]',
                 cover_image_url='/static/images/hotels/ghumakkad_stay_jageshwar.jpg',
-                host_name='Harish Tewari',
+                host_name='Ghummakad Kundan',
                 host_story='Located near sacred Jageshwar Dham, Almora. A peaceful nature retreat surrounded by towering deodar forests, just minutes from the sacred 124 9th-century stone temple complex. Features red-canopied cottages, flowering stone pathways, sprawling sunny lawns, and serene mountain river tranquility.',
                 rating=4.8,
                 review_count=52,
@@ -1276,7 +1276,7 @@ The Dhari Devi temple complex, the Triyuginarayan temple, and the village temple
                 target_type='hotel',
                 target_id=hotels_data[3].id,
                 rating=5,
-                comment='Surrounded by ancient deodar forests just minutes from the sacred Jageshwar Dham temples. The red-roofed cottages and flower-lined stone pathways give it an enchanting fairy-tale feel. Harish ji arranged an early temple darshan for us.'
+                comment='Surrounded by ancient deodar forests just minutes from the sacred Jageshwar Dham temples. The red-roofed cottages and flower-lined stone pathways give it an enchanting fairy-tale feel. Kundan ji arranged an early temple darshan for us.'
             ),
             Review(
                 user_id=traveler2.id,
