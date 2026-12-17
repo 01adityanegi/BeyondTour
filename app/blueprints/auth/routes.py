@@ -1,8 +1,10 @@
+import base64
 import json
+import os
 import random
 import re
 from datetime import datetime, timedelta
-from flask import render_template, redirect, url_for, flash, request, session, jsonify
+from flask import render_template, redirect, url_for, flash, request, session, jsonify, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash
 from app.blueprints.auth import bp
@@ -425,6 +427,67 @@ def resend_verification():
     return redirect(request.referrer or url_for('main.index'))
 
 
+def _save_avatar_data_url(data_url: str, user_id: int) -> str | None:
+    """Decode a base64 image data URL and save it under static/uploads/avatars."""
+    if not data_url or not data_url.startswith('data:image/'):
+        return None
+    try:
+        header, b64_data = data_url.split(',', 1)
+        ext = 'png' if 'image/png' in header else 'jpg'
+        raw = base64.b64decode(b64_data)
+        upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'avatars')
+        os.makedirs(upload_dir, exist_ok=True)
+        filename = f"user_{user_id}_{int(datetime.utcnow().timestamp())}.{ext}"
+        filepath = os.path.join(upload_dir, filename)
+        with open(filepath, 'wb') as f:
+            f.write(raw)
+        return f"/static/uploads/avatars/{filename}"
+    except Exception:
+        return None
+
+
+def _sync_provider_avatar(user, avatar_url: str):
+    """Keep linked Guide / TaxiDriver profile_image in sync with user avatar."""
+    if not avatar_url:
+        return
+    guide = Guide.query.filter_by(user_id=user.id).first()
+    if guide:
+        guide.profile_image = avatar_url
+    taxi = TaxiDriver.query.filter_by(user_id=user.id).first()
+    if taxi:
+        taxi.profile_image = avatar_url
+
+
+@bp.route('/profile/upload-photo', methods=['POST'])
+@login_required
+def upload_profile_photo():
+    """Save cropped/rotated profile photo from drag-and-drop / gallery editor."""
+    payload = request.get_json(silent=True) or {}
+    image_data = (payload.get('image_data') or '').strip()
+
+    if image_data:
+        saved_url = _save_avatar_data_url(image_data, current_user.id)
+        if not saved_url:
+            return jsonify({'success': False, 'error': 'Invalid image data.'}), 400
+    elif 'photo' in request.files and request.files['photo'].filename:
+        f = request.files['photo']
+        ext = os.path.splitext(f.filename)[1].lower() or '.jpg'
+        if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
+            return jsonify({'success': False, 'error': 'Unsupported file type.'}), 400
+        upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'avatars')
+        os.makedirs(upload_dir, exist_ok=True)
+        filename = f"user_{current_user.id}_{int(datetime.utcnow().timestamp())}{ext}"
+        f.save(os.path.join(upload_dir, filename))
+        saved_url = f"/static/uploads/avatars/{filename}"
+    else:
+        return jsonify({'success': False, 'error': 'No photo provided.'}), 400
+
+    current_user.avatar_url = saved_url
+    _sync_provider_avatar(current_user, saved_url)
+    db.session.commit()
+    return jsonify({'success': True, 'avatar_url': saved_url})
+
+
 # ---------------------------------------------------------------------------
 # User Profile & Settings
 # ---------------------------------------------------------------------------
@@ -439,9 +502,17 @@ def profile():
             current_user.bio = request.form.get('bio', '').strip()
             current_user.home_city = request.form.get('home_city', '').strip()
             current_user.phone_number = request.form.get('phone_number', '').strip()
+
+            avatar_data = request.form.get('avatar_data', '').strip()
             avatar_url = request.form.get('avatar_url', '').strip()
-            if avatar_url:
+            if avatar_data:
+                saved = _save_avatar_data_url(avatar_data, current_user.id)
+                if saved:
+                    current_user.avatar_url = saved
+                    _sync_provider_avatar(current_user, saved)
+            elif avatar_url:
                 current_user.avatar_url = avatar_url
+                _sync_provider_avatar(current_user, avatar_url)
 
             # Interests checkboxes
             interests_list = request.form.getlist('interests')
