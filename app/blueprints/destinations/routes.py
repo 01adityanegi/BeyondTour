@@ -143,6 +143,7 @@ def index():
 def detail(dest_id):
     dest = Destination.query.get_or_404(dest_id)
     nearby_hotels = Hotel.query.filter(
+        Hotel.status.in_(['live', 'approved']),
         (Hotel.destination_id == dest.id) | (Hotel.district == dest.district)
     ).limit(4).all()
 
@@ -163,11 +164,12 @@ def detail(dest_id):
 
     # Verified local guides from the 4 provided guides
     nearby_guides = Guide.query.filter(
+        Guide.status.in_(['live', 'approved']),
         (Guide.district.ilike(f'%{dest.district}%')) |
         (Guide.districts_served.ilike(f'%{dest.district}%'))
     ).order_by(Guide.rating.desc()).limit(2).all()
     if not nearby_guides:
-        nearby_guides = Guide.query.order_by(Guide.rating.desc()).limit(2).all()
+        nearby_guides = Guide.query.filter(Guide.status.in_(['live', 'approved'])).order_by(Guide.rating.desc()).limit(2).all()
 
     return render_template(
         'destinations/detail.html',

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Admin Console — Beyond Tour{% endblock %}</title>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='images/favicon-32x32.png') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{{ url_for('static', filename='js/tailwind-config.js') }}"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body class="bg-ivory text-charcoal antialiased min-h-screen"
+      x-data="{ sidebarCollapsed: false, mobileMenu: false, notifOpen: false }">
+
+  <div class="min-h-screen flex">
+    <!-- Mobile Backdrop -->
+    <div x-show="mobileMenu" x-cloak @click="mobileMenu = false"
+         class="fixed inset-0 z-40 bg-black/50 lg:hidden"></div>
+
+    <!-- Collapsible Sidebar -->
+    <aside :class="[
+             sidebarCollapsed ? 'lg:w-20' : 'lg:w-64',
+             mobileMenu ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+           ]"
+           class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-pine text-ivory flex flex-col justify-between transition-all duration-200 border-r border-white/10 shadow-xl">
+      <div>
+        <!-- Brand + Collapse Toggle -->
+        <div class="h-16 px-4 flex items-center justify-between border-b border-white/10">
+          <a href="{{ url_for('admin.index') }}" class="flex items-center gap-2.5 overflow-hidden">
+            <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Beyond Tour" class="w-8 h-8 rounded-lg bg-white/10 p-1 flex-shrink-0">
+            <div x-show="!sidebarCollapsed" class="leading-tight">
+              <span class="font-serif font-bold text-lg text-ivory">Beyond<span class="text-terracotta">Admin</span></span>
+              <span class="block text-[9px] uppercase tracking-widest text-ivory/50">Control Center</span>
+            </div>
+          </a>
+          <button type="button" @click="sidebarCollapsed = !sidebarCollapsed"
+                  class="hidden lg:inline-flex p-1.5 rounded-lg hover:bg-white/10 text-ivory/70 cursor-pointer" title="Toggle sidebar">
+            <i data-lucide="panel-left" class="w-4 h-4"></i>
+          </button>
+          <button type="button" @click="mobileMenu = false" class="lg:hidden p-1.5 rounded-lg hover:bg-white/10 text-ivory/70">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- 7 Core Sections -->
+        <nav class="p-3 space-y-1 text-xs font-medium">
+          {% set nav_items = [
+            ('admin.index', 'layout-dashboard', 'Overview & Analytics', 0),
+            ('admin.verification', 'shield-check', 'Verification Queue', admin_pending.total if admin_pending else 0),
+            ('admin.listings', 'building-2', 'Listings Management', 0),
+            ('admin.community', 'message-square-warning', 'Content Moderation', admin_flagged_count or 0),
+            ('admin.users', 'users', 'Users & Roles', 0),
+            ('admin.audit_log', 'scroll-text', 'Audit Logs', 0),
+            ('admin.site_content', 'settings', 'Site Settings', 0)
+          ] %}
+          {% for endpoint, icon, label, badge in nav_items %}
+          {% set active = (request.endpoint == endpoint) %}
+          <a href="{{ url_for(endpoint) }}"
+             class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl transition-colors
+                    {{ 'bg-terracotta text-white font-bold shadow-sm' if active else 'text-ivory/80 hover:bg-white/10 hover:text-white' }}">
+            <div class="flex items-center gap-3 min-w-0">
+              <i data-lucide="{{ icon }}" class="w-4 h-4 flex-shrink-0"></i>
+              <span x-show="!sidebarCollapsed" class="truncate">{{ label }}</span>
+            </div>
+            {% if badge and badge > 0 %}
+            <span x-show="!sidebarCollapsed"
+                  class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ 'bg-white text-terracotta' if active else 'bg-terracotta text-white' }}">
+              {{ badge }}
+            </span>
+            {% endif %}
+          </a>
+          {% endfor %}
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-white/10 space-y-1 text-xs">
+        <a href="{{ url_for('main.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-ivory/75 hover:bg-white/10">
+          <i data-lucide="external-link" class="w-4 h-4 flex-shrink-0"></i>
+          <span x-show="!sidebarCollapsed">View Public Site</span>
+        </a>
+        <a href="{{ url_for('auth.logout') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-amber-300 hover:bg-white/10">
+          <i data-lucide="log-out" class="w-4 h-4 flex-shrink-0"></i>
+          <span x-show="!sidebarCollapsed">Sign Out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-stone/50 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 flex-1 max-w-xl">
+          <button type="button" @click="mobileMenu = true" class="lg:hidden p-2 rounded-xl border border-stone/60 text-charcoal">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <form method="GET" action="{{ url_for('admin.listings') }}" class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-charcoal/40 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="search" name="q" value="{{ request.args.get('q', '') }}"
+                   placeholder="Search listings, providers, or districts..."
+                   class="w-full pl-9 pr-4 py-2 rounded-xl bg-ivory border border-stone/60 text-xs text-charcoal focus:outline-none focus:border-terracotta">
+          </form>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- Notification Bell -->
+          <div class="relative">
+            <button type="button" @click="notifOpen = !notifOpen"
+                    class="relative p-2 rounded-xl bg-ivory border border-stone/60 text-charcoal hover:border-terracotta cursor-pointer">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+              {% if admin_pending and admin_pending.total > 0 %}
+              <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-terracotta text-white text-[9px] font-bold flex items-center justify-center">
+                {{ admin_pending.total }}
+              </span>
+              {% endif %}
+            </button>
+            <div x-show="notifOpen" x-cloak @click.outside="notifOpen = false"
+                 class="absolute right-0 mt-2 w-72 bg-surface rounded-2xl border border-stone/60 shadow-xl p-4 z-50 text-xs space-y-2">
+              <div class="font-bold text-charcoal border-b border-stone/40 pb-2">Pending Admin Actions</div>
+              <a href="{{ url_for('admin.verification') }}" class="flex justify-between py-1 hover:text-terracotta">
+                <span>Provider Verifications</span>
+                <strong class="text-terracotta">{{ admin_pending.total if admin_pending else 0 }}</strong>
+              </a>
+              <a href="{{ url_for('admin.community', filter='flagged') }}" class="flex justify-between py-1 hover:text-terracotta">
+                <span>Flagged Posts</span>
+                <strong class="text-terracotta">{{ admin_flagged_count or 0 }}</strong>
+              </a>
+            </div>
+          </div>
+
+          <!-- Admin Profile -->
+          <div class="flex items-center gap-2 pl-2 border-l border-stone/50">
+            <div class="w-8 h-8 rounded-full bg-pine text-white font-bold text-xs flex items-center justify-center">
+              {{ current_user.name[0].upper() if current_user.is_authenticated else 'A' }}
+            </div>
+            <div class="hidden sm:block text-xs leading-tight">
+              <div class="font-bold text-charcoal">{{ current_user.name if current_user.is_authenticated else 'Admin' }}</div>
+              <div class="text-[10px] text-charcoal/55 uppercase">{{ current_user.role if current_user.is_authenticated else '' }}</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Flash Messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="px-4 sm:px-6 pt-4 space-y-2">
+            {% for category, message in messages %}
+              <div class="px-4 py-2.5 rounded-xl text-xs font-semibold border
+                {% if category == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800
+                {% elif category == 'danger' %}bg-red-50 border-red-200 text-red-700
+                {% elif category == 'warning' %}bg-amber-50 border-amber-200 text-amber-800
+                {% else %}bg-pine/10 border-pine/20 text-pine{% endif %}">
+                {{ message }}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <!-- Page Body -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

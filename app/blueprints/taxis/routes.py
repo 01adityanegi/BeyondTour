@@ -21,14 +21,14 @@ def index():
     district = request.args.get('district', '').strip()
     vehicle_type = request.args.get('vehicle_type', '').strip()
 
-    query = TaxiDriver.query.filter_by(status='live')
+    query = TaxiDriver.query.filter(TaxiDriver.status.in_(['live', 'approved']))
     if district:
         query = query.filter(TaxiDriver.district.ilike(f'%{district}%'))
     if vehicle_type:
         query = query.filter(TaxiDriver.vehicle_type.ilike(vehicle_type))
 
     taxis = query.order_by(TaxiDriver.verified.desc(), TaxiDriver.id.desc()).all()
-    districts = sorted({t.district for t in TaxiDriver.query.all() if t.district})
+    districts = sorted({t.district for t in TaxiDriver.query.filter(TaxiDriver.status.in_(['live', 'approved'])).all() if t.district})
     return render_template(
         'taxis/index.html',
         taxis=taxis,
@@ -44,6 +44,9 @@ def index():
 def book_taxi(taxi_id):
     """Traveler submits a taxi booking request with advance payment (min ₹500, max 50%)."""
     taxi = TaxiDriver.query.get_or_404(taxi_id)
+    if taxi.status not in ('live', 'approved'):
+        flash('This taxi driver is not currently verified for public bookings.', 'warning')
+        return redirect(url_for('taxis.index'))
     start_date_str = (request.form.get('start_date') or '').strip()
     end_date_str = (request.form.get('end_date') or '').strip()
     guests = request.form.get('guests', 2, type=int)

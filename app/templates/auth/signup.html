@@ -114,7 +114,7 @@
       </div>
 
       <!-- Form 1: Email + Password Registration -->
-      <form method="POST" action="{{ request.path }}" x-show="method === 'email'" class="space-y-4">
+      <form method="POST" action="{{ request.path }}" enctype="multipart/form-data" x-show="method === 'email'" class="space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="role" value="{{ current_role }}">
 
@@ -191,6 +191,40 @@
           <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Short Bio <span class="text-charcoal/40 font-normal">(Shown to travelers messaging you)</span></label>
           <textarea name="bio" rows="2" placeholder="Share your trekking experience, local routes, and cultural knowledge..."
                     class="w-full bg-ivory border border-stone rounded-xl px-4 py-2 text-sm text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta"></textarea>
+        </div>
+        {% elif current_role == 'taxi-driver' %}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Vehicle Model</label>
+            <input type="text" name="business_name" required placeholder="e.g. Innova Crysta"
+                   class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal focus:outline-none focus:border-terracotta">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Base District</label>
+            <input type="text" name="district" required placeholder="e.g. Nainital"
+                   class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal focus:outline-none focus:border-terracotta">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Daily Rate (₹)</label>
+            <input type="number" name="daily_rate" min="800" step="100" value="2800"
+                   class="w-full bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm text-charcoal focus:outline-none focus:border-terracotta">
+          </div>
+        </div>
+        {% endif %}
+
+        {% if current_role in ['guide', 'taxi-driver', 'hotel-owner', 'local-business'] %}
+        <div class="p-3.5 rounded-2xl bg-ivory border border-stone/60 space-y-2">
+          <label class="block text-xs font-bold text-charcoal">
+            Verification Document (Required · JPEG, PNG, or PDF, max 5 MB)
+          </label>
+          <p class="text-[11px] text-charcoal/60">
+            {% if current_role == 'guide' %}Upload your Government ID or Guide License. Your profile stays pending until Admin approves.
+            {% elif current_role == 'taxi-driver' %}Upload your Taxi Permit / Vehicle RC &amp; Driving License. Your profile stays pending until Admin approves.
+            {% elif current_role == 'hotel-owner' %}Upload your Homestay / Hotel Registration &amp; Government ID.
+            {% else %}Upload your Local Business / Shop Registration &amp; Government ID.{% endif %}
+          </p>
+          <input type="file" name="verification_doc" accept=".jpg,.jpeg,.png,.pdf" required
+                 class="w-full text-xs text-charcoal file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-pine file:text-white hover:file:bg-charcoal cursor-pointer">
         </div>
         {% endif %}
 

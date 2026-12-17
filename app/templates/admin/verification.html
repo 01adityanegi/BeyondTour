@@ -1,0 +1,198 @@
+{% extends 'admin/_admin_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<script>
+  window.__VERIFICATION_ITEMS__ = {{ items | tojson }};
+  function verificationQueueCtrl(items) {
+    return {
+      items: items || [],
+      drawerOpen: false,
+      activeItem: null,
+      activeDocIndex: 0,
+      docZoom: 1,
+      rejectReason: '',
+      openReview(item) {
+        this.activeItem = item;
+        this.activeDocIndex = 0;
+        this.docZoom = 1;
+        this.rejectReason = item.rejection_reason || '';
+        this.drawerOpen = true;
+      },
+      currentDoc() {
+        if (!this.activeItem || !this.activeItem.docs || !this.activeItem.docs.length) return null;
+        return this.activeItem.docs[this.activeDocIndex] || this.activeItem.docs[0];
+      }
+    };
+  }
+</script>
+
+<div class="space-y-6" x-data="verificationQueueCtrl(window.__VERIFICATION_ITEMS__)">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal">Provider Verification Queue</h1>
+      <p class="text-xs text-charcoal/60 mt-0.5">Inspect private ID &amp; license documents via short-lived signed URLs before approving listings.</p>
+    </div>
+
+    <form method="GET" action="{{ url_for('admin.verification') }}" class="flex flex-wrap items-center gap-2 text-xs">
+      <input type="search" name="q" value="{{ query }}" placeholder="Search name, district, email..."
+             class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+      <select name="category" class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+        <option value="all" {{ 'selected' if category == 'all' else '' }}>All Categories</option>
+        <option value="guide" {{ 'selected' if category == 'guide' else '' }}>Guides</option>
+        <option value="taxi" {{ 'selected' if category == 'taxi' else '' }}>Taxis</option>
+        <option value="hotel" {{ 'selected' if category == 'hotel' else '' }}>Homestays</option>
+        <option value="local_business" {{ 'selected' if category == 'local_business' else '' }}>Local Businesses</option>
+      </select>
+      <select name="status" class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+        <option value="pending" {{ 'selected' if status_filter == 'pending' else '' }}>Pending</option>
+        <option value="approved" {{ 'selected' if status_filter == 'approved' else '' }}>Approved</option>
+        <option value="rejected" {{ 'selected' if status_filter == 'rejected' else '' }}>Rejected</option>
+        <option value="reupload_requested" {{ 'selected' if status_filter == 'reupload_requested' else '' }}>Re-upload Requested</option>
+        <option value="all" {{ 'selected' if status_filter == 'all' else '' }}>All Statuses</option>
+      </select>
+      <button type="submit" class="px-4 py-2 rounded-xl bg-pine text-white font-bold cursor-pointer">Apply</button>
+    </form>
+  </div>
+
+  <!-- Queue Table -->
+  <div class="bg-surface rounded-2xl border border-stone/60 shadow-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-ivory border-b border-stone/50 text-charcoal/60 uppercase text-[10px] tracking-wider">
+          <tr>
+            <th class="px-4 py-3">Applicant / Listing</th>
+            <th class="px-4 py-3">Category</th>
+            <th class="px-4 py-3">District</th>
+            <th class="px-4 py-3">Documents</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone/30">
+          <template x-for="item in items" :key="item.provider_type + '-' + item.id">
+            <tr class="hover:bg-ivory/50">
+              <td class="px-4 py-3.5">
+                <div class="font-bold text-charcoal" x-text="item.name"></div>
+                <div class="text-[11px] text-charcoal/55" x-text="item.user_name + (item.user_email ? ' · ' + item.user_email : '')"></div>
+              </td>
+              <td class="px-4 py-3.5 uppercase font-semibold text-charcoal/70" x-text="item.provider_type.replace('_', ' ')"></td>
+              <td class="px-4 py-3.5 text-charcoal/75" x-text="item.district || '—'"></td>
+              <td class="px-4 py-3.5">
+                <span class="px-2 py-0.5 rounded-full bg-pine/10 text-pine font-bold" x-text="item.docs.length + ' file(s)'"></span>
+              </td>
+              <td class="px-4 py-3.5">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                      :class="(item.status === 'live' || item.status === 'approved') ? 'bg-emerald-100 text-emerald-800' : (item.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800')"
+                      x-text="item.verification_status"></span>
+              </td>
+              <td class="px-4 py-3.5 text-right">
+                <button type="button" @click="openReview(item)"
+                        class="px-3.5 py-1.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-bold cursor-pointer">
+                  Review &amp; Verify
+                </button>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="items.length === 0">
+            <td colspan="6" class="px-4 py-10 text-center text-charcoal/55">
+              No verification items match this filter.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Slide-over Review Drawer -->
+  <div x-show="drawerOpen" x-cloak class="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
+    <div @click.outside="drawerOpen = false"
+         class="w-full max-w-2xl bg-surface h-full overflow-y-auto p-6 shadow-2xl flex flex-col justify-between">
+      <div class="space-y-5" x-if="activeItem">
+        <div class="flex items-start justify-between border-b border-stone/40 pb-4">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-terracotta" x-text="activeItem.provider_type.replace('_', ' ') + ' #' + activeItem.id"></span>
+            <h2 class="font-serif text-2xl font-bold text-charcoal" x-text="activeItem.name"></h2>
+            <p class="text-xs text-charcoal/60" x-text="activeItem.user_name + ' · ' + activeItem.user_email + ' · ' + activeItem.district"></p>
+          </div>
+          <button type="button" @click="drawerOpen = false" class="p-2 rounded-xl hover:bg-ivory text-charcoal/60 cursor-pointer">&times;</button>
+        </div>
+
+        <!-- Private Document Viewer (Zoomable Image / PDF Preview) -->
+        <div class="bg-ivory rounded-2xl border border-stone/60 p-4 space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="text-xs font-bold text-charcoal">Private Verification Document (Signed 5-min URL)</span>
+            <div class="flex items-center gap-1.5 text-xs" x-show="currentDoc() && currentDoc().mime_type !== 'application/pdf'">
+              <button type="button" @click="docZoom = Math.max(0.5, docZoom - 0.25)" class="px-2 py-1 rounded bg-surface border border-stone/60 cursor-pointer">-</button>
+              <span class="font-semibold" x-text="Math.round(docZoom * 100) + '%'"></span>
+              <button type="button" @click="docZoom = Math.min(3, docZoom + 0.25)" class="px-2 py-1 rounded bg-surface border border-stone/60 cursor-pointer">+</button>
+            </div>
+          </div>
+
+          <template x-if="activeItem.docs.length > 0">
+            <div class="space-y-3">
+              <div class="flex flex-wrap gap-1.5">
+                <template x-for="(d, idx) in activeItem.docs" :key="d.id">
+                  <button type="button" @click="activeDocIndex = idx; docZoom = 1"
+                          :class="activeDocIndex === idx ? 'bg-pine text-white font-bold' : 'bg-surface text-charcoal border border-stone/60'"
+                          class="px-2.5 py-1 rounded-lg text-[11px] cursor-pointer"
+                          x-text="d.doc_type + ' (' + d.original_filename + ')'"></button>
+                </template>
+              </div>
+
+              <div class="rounded-xl border border-stone/50 bg-charcoal/5 overflow-auto max-h-[360px] flex items-center justify-center p-2">
+                <template x-if="currentDoc() && currentDoc().mime_type === 'application/pdf'">
+                  <iframe :src="currentDoc().signed_url" class="w-full h-[340px] rounded-lg border-0"></iframe>
+                </template>
+                <template x-if="currentDoc() && currentDoc().mime_type !== 'application/pdf'">
+                  <img :src="currentDoc().signed_url"
+                       :style="'transform: scale(' + docZoom + '); transform-origin: center center;'"
+                       class="max-h-[330px] object-contain transition-transform duration-150">
+                </template>
+              </div>
+            </div>
+          </template>
+          <template x-if="activeItem.docs.length === 0">
+            <p class="text-xs text-charcoal/55 py-6 text-center">No private documents uploaded yet for this listing.</p>
+          </template>
+        </div>
+
+        <!-- Admin Decision Forms -->
+        <div class="space-y-3 pt-2 border-t border-stone/40 text-xs">
+          <label class="block font-bold text-charcoal">Rejection / Re-upload Reason (required for Reject or Re-upload)</label>
+          <textarea x-model="rejectReason" rows="2" placeholder="Specify missing or blurry document details..."
+                    class="w-full p-3 rounded-xl bg-ivory border border-stone/60 focus:outline-none focus:border-terracotta"></textarea>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <form method="POST" :action="'/admin/verification/' + activeItem.provider_type + '/' + activeItem.id + '/action'">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="approve">
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-pine hover:bg-charcoal text-white font-bold cursor-pointer">
+                Approve &amp; Publish
+              </button>
+            </form>
+
+            <form method="POST" :action="'/admin/verification/' + activeItem.provider_type + '/' + activeItem.id + '/action'">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reupload">
+              <input type="hidden" name="reason" :value="rejectReason">
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">
+                Request Re-upload
+              </button>
+            </form>
+
+            <form method="POST" :action="'/admin/verification/' + activeItem.provider_type + '/' + activeItem.id + '/action'">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reject">
+              <input type="hidden" name="reason" :value="rejectReason">
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">
+                Reject Listing
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

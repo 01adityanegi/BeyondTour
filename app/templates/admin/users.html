@@ -1,0 +1,84 @@
+{% extends 'admin/_admin_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal">Users &amp; Roles</h1>
+      <p class="text-xs text-charcoal/60 mt-0.5">Filter by role, suspend/unban accounts, revoke verification, and manage admin 2FA hooks.</p>
+    </div>
+
+    <form method="GET" action="{{ url_for('admin.users') }}" class="flex flex-wrap items-center gap-2 text-xs">
+      <input type="search" name="q" value="{{ query }}" placeholder="Search name or email..."
+             class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+      <select name="role" class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+        <option value="all" {{ 'selected' if role_filter == 'all' else '' }}>All Roles</option>
+        <option value="tourist" {{ 'selected' if role_filter == 'tourist' else '' }}>Traveler</option>
+        <option value="guide" {{ 'selected' if role_filter == 'guide' else '' }}>Guide</option>
+        <option value="taxi_driver" {{ 'selected' if role_filter == 'taxi_driver' else '' }}>Taxi Driver</option>
+        <option value="hotel_owner" {{ 'selected' if role_filter == 'hotel_owner' else '' }}>Homestay Owner</option>
+        <option value="local_business" {{ 'selected' if role_filter == 'local_business' else '' }}>Local Business</option>
+        <option value="admin" {{ 'selected' if role_filter == 'admin' else '' }}>Admin</option>
+      </select>
+      <button type="submit" class="px-4 py-2 rounded-xl bg-pine text-white font-bold cursor-pointer">Filter</button>
+    </form>
+  </div>
+
+  <div class="bg-surface rounded-2xl border border-stone/60 shadow-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-ivory border-b border-stone/50 text-charcoal/60 uppercase text-[10px] tracking-wider">
+          <tr>
+            <th class="px-4 py-3">User</th>
+            <th class="px-4 py-3">Role</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">2FA Hook</th>
+            <th class="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone/30">
+          {% for u in users %}
+          <tr class="hover:bg-ivory/50">
+            <td class="px-4 py-3.5">
+              <div class="font-bold text-charcoal">{{ u.name }}</div>
+              <div class="text-[11px] text-charcoal/55">{{ u.email }}</div>
+            </td>
+            <td class="px-4 py-3.5 uppercase font-semibold text-charcoal/70">{{ u.role|replace('_', ' ') }}</td>
+            <td class="px-4 py-3.5">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase {{ 'bg-emerald-100 text-emerald-800' if u.is_active_account else 'bg-red-100 text-red-700' }}">
+                {{ 'Active' if u.is_active_account else 'Suspended' }}
+              </span>
+            </td>
+            <td class="px-4 py-3.5">
+              <form method="POST" action="{{ url_for('admin.user_toggle_2fa', user_id=u.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer {{ 'bg-pine text-white' if u.two_factor_enabled else 'bg-ivory border border-stone/60 text-charcoal/60' }}">
+                  {{ '2FA Ready' if u.two_factor_enabled else 'Enable 2FA' }}
+                </button>
+              </form>
+            </td>
+            <td class="px-4 py-3.5 text-right space-x-1">
+              {% if u.role in ['guide', 'taxi_driver', 'hotel_owner', 'local_business', 'business'] %}
+              <form method="POST" action="{{ url_for('admin.user_revoke_verification', user_id=u.id) }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold cursor-pointer">Revoke Verification</button>
+              </form>
+              {% endif %}
+              {% if u.id != current_user.id %}
+              <form method="POST" action="{{ url_for('admin.user_toggle_suspend', user_id=u.id) }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer {{ 'bg-red-100 text-red-700' if u.is_active_account else 'bg-emerald-100 text-emerald-800' }}">
+                  {{ 'Suspend' if u.is_active_account else 'Unban' }}
+                </button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,12 +1,16 @@
+import json
 import re
-from datetime import datetime
-from flask import render_template, request, redirect, url_for, flash, abort, jsonify
+import secrets
+from datetime import datetime, timedelta
+from flask import render_template, request, redirect, url_for, flash, abort, jsonify, send_from_directory
 from flask_login import current_user
-from app.extensions import db
+from app.extensions import db, limiter
 from app.blueprints.admin import bp
+from app.doc_security import get_private_doc_dir, generate_signed_doc_token, verify_signed_doc_token
 from app.models import (
-    User, Destination, CultureEntry, FoodItem, Hotel, Guide,
-    CommunityPost, Comment, AuditLog, SiteContent, Booking, Review, Wishlist
+    User, Destination, CultureEntry, FoodItem, Hotel, Guide, TaxiDriver, LocalBusiness,
+    VerificationDocument, Notification, CommunityPost, Comment, AuditLog, SiteContent,
+    Booking, Review, Wishlist
 )
 from app.forms import (
     AdminDestinationForm, AdminCultureForm, AdminFoodForm, SiteContentForm
@@ -21,51 +25,126 @@ def slugify(text):
     return re.sub(r'[-\s]+', '-', text)
 
 
-def log_audit(action, target_type, target_id, details=None):
+def log_audit(action, target_type, target_id, details=None, reason=None):
+    """Append-only immutable audit log entry with admin ID, reason, and IP address."""
     try:
         log = AuditLog(
             user_id=current_user.id if current_user.is_authenticated else None,
             action=action,
             target_type=target_type,
             target_id=target_id,
-            details=details
+            reason=reason,
+            details=details,
+            ip_address=request.remote_addr if request else None,
         )
         db.session.add(log)
         db.session.commit()
-    except Exception as e:
+    except Exception:
         db.session.rollback()
 
 
+def _pending_counts():
+    h_pend = Hotel.query.filter(Hotel.status.in_(['pending', 'changes_requested'])).count()
+    g_pend = Guide.query.filter(Guide.status.in_(['pending', 'changes_requested'])).count()
+    t_pend = TaxiDriver.query.filter(TaxiDriver.status == 'pending').count()
+    b_pend = LocalBusiness.query.filter(LocalBusiness.status == 'pending').count()
+    return {
+        'hotels': h_pend,
+        'guides': g_pend,
+        'taxis': t_pend,
+        'businesses': b_pend,
+        'total': h_pend + g_pend + t_pend + b_pend,
+    }
+
+
+@bp.context_processor
+def inject_admin_globals():
+    try:
+        counts = _pending_counts()
+        flagged = CommunityPost.query.filter_by(is_flagged=True).count()
+    except Exception:
+        counts = {'hotels': 0, 'guides': 0, 'taxis': 0, 'businesses': 0, 'total': 0}
+        flagged = 0
+    return {
+        'admin_pending': counts,
+        'admin_flagged_count': flagged,
+    }
+
+
 # ---------------------------------------------------------------------------
-# Dashboard Overview
+# 1. Overview & Live Analytics
 # ---------------------------------------------------------------------------
 @bp.route('/')
 def index():
-    pending_hotels_count = Hotel.query.filter_by(status='pending').count()
-    pending_guides_count = Guide.query.filter_by(status='pending').count()
-    flagged_posts_count = CommunityPost.query.filter_by(is_flagged=True).count()
-    total_live_hotels = Hotel.query.filter_by(status='live').count()
-    total_live_guides = Guide.query.filter_by(status='live').count()
-    total_destinations = Destination.query.count()
-    total_culture = CultureEntry.query.count()
+    now = datetime.utcnow()
+    total_users = User.query.count()
+    active_today = User.query.filter(User.last_active_at >= now - timedelta(days=1)).count()
+    active_7d = User.query.filter(User.last_active_at >= now - timedelta(days=7)).count()
+    active_30d = User.query.filter(User.last_active_at >= now - timedelta(days=30)).count()
 
-    recent_logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(8).all()
-    pending_hotels = Hotel.query.filter_by(status='pending').order_by(Hotel.created_at.desc()).limit(5).all()
+    homestays_approved = Hotel.query.filter(Hotel.status.in_(['live', 'approved'])).count()
+    homestays_pending = Hotel.query.filter_by(status='pending').count()
+
+    taxis_approved = TaxiDriver.query.filter(TaxiDriver.status.in_(['live', 'approved'])).count()
+    taxis_pending = TaxiDriver.query.filter_by(status='pending').count()
+
+    guides_approved = Guide.query.filter(Guide.status.in_(['live', 'approved'])).count()
+    guides_pending = Guide.query.filter_by(status='pending').count()
+
+    businesses_approved = LocalBusiness.query.filter(LocalBusiness.status.in_(['live', 'approved'])).count()
+    businesses_pending = LocalBusiness.query.filter_by(status='pending').count()
+
+    flagged_posts_count = CommunityPost.query.filter_by(is_flagged=True).count()
+
+    # 7-day user activity chart data
+    days_labels = []
+    signups_series = []
+    docs_series = []
+    for offset in range(6, -1, -1):
+        day_start = (now - timedelta(days=offset)).replace(hour=0, minute=0, second=0, microsecond=0)
+        day_end = day_start + timedelta(days=1)
+        days_labels.append(day_start.strftime('%d %b'))
+        signups_series.append(User.query.filter(User.created_at >= day_start, User.created_at < day_end).count())
+        docs_series.append(VerificationDocument.query.filter(VerificationDocument.created_at >= day_start, VerificationDocument.created_at < day_end).count())
+
+    activity_chart = {
+        'labels': days_labels,
+        'signups': signups_series,
+        'documents': docs_series,
+    }
+    category_chart = {
+        'labels': ['Homestays', 'Taxis', 'Guides', 'Local Businesses'],
+        'approved': [homestays_approved, taxis_approved, guides_approved, businesses_approved],
+        'pending': [homestays_pending, taxis_pending, guides_pending, businesses_pending],
+    }
+
+    recent_logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(10).all()
+    recent_users = User.query.order_by(User.created_at.desc()).limit(5).all()
+    recent_docs = VerificationDocument.query.order_by(VerificationDocument.created_at.desc()).limit(5).all()
     flagged_posts = CommunityPost.query.filter_by(is_flagged=True).order_by(CommunityPost.created_at.desc()).limit(5).all()
 
     return render_template(
         'admin/index.html',
-        pending_hotels_count=pending_hotels_count,
-        pending_guides_count=pending_guides_count,
+        total_users=total_users,
+        active_today=active_today,
+        active_7d=active_7d,
+        active_30d=active_30d,
+        homestays_approved=homestays_approved,
+        homestays_pending=homestays_pending,
+        taxis_approved=taxis_approved,
+        taxis_pending=taxis_pending,
+        guides_approved=guides_approved,
+        guides_pending=guides_pending,
+        businesses_approved=businesses_approved,
+        businesses_pending=businesses_pending,
         flagged_posts_count=flagged_posts_count,
-        total_live_hotels=total_live_hotels,
-        total_live_guides=total_live_guides,
-        total_destinations=total_destinations,
-        total_culture=total_culture,
+        activity_chart_json=json.dumps(activity_chart),
+        category_chart_json=json.dumps(category_chart),
         recent_logs=recent_logs,
-        pending_hotels=pending_hotels,
+        recent_users=recent_users,
+        recent_docs=recent_docs,
         flagged_posts=flagged_posts,
-        title='Administration Overview — Beyond Tour'
+        title='Admin Overview & Analytics — Beyond Tour'
     )
 
 
@@ -471,11 +550,13 @@ def community():
     if filter_mode == 'flagged':
         query = query.filter_by(is_flagged=True)
     posts = query.order_by(CommunityPost.created_at.desc()).all()
+    reviews = Review.query.order_by(Review.created_at.desc()).limit(25).all()
     return render_template(
         'admin/community.html',
         posts=posts,
+        reviews=reviews,
         filter_mode=filter_mode,
-        title='Community Content Moderation — Admin'
+        title='Content Moderation — Admin'
     )
 
 
@@ -530,10 +611,13 @@ def calendar():
 # Site Content Editable Strings
 # ---------------------------------------------------------------------------
 DEFAULT_STRINGS = [
+    ('announcement_banner', '', 'Optional site-wide announcement banner shown to users (leave blank to hide)'),
+    ('maintenance_mode', 'off', 'Set to "on" to enable scheduled maintenance mode (admins still have access)'),
+    ('platform_commission_rate', '10%', 'BeyondTour platform commission applied to bookings'),
     ('hero_tagline', 'Go Beyond the Guidebook: Authentic Uttarakhand', 'Hero banner headline on the homepage'),
     ('hero_subtitle', 'Curated Himalayan journeys across Kumaon & Garhwal — authentic cultural immersion, verified homestays, and sacred festivals.', 'Hero banner secondary description'),
     ('culture_badge', 'GI-Tagged Living Himalayan Crafts & Sacred Fairs', 'Pill badge over Culture index header'),
-    ('vendor_commission_notice', '100% Direct Village Support · 0% Commission Platform', 'Artisan and homestay direct cooperative banner note')
+    ('vendor_commission_notice', 'Transparent 10% Platform Fee · Flexible Advance Payments', 'Platform commission and booking policy notice')
 ]
 
 
@@ -576,4 +660,401 @@ def site_content_update():
 def audit_log():
     page = request.args.get('page', 1, type=int)
     logs = AuditLog.query.order_by(AuditLog.created_at.desc()).paginate(page=page, per_page=25)
-    return render_template('admin/audit_log.html', logs=logs, title='Audit Trail & System Logs — Admin')
+    return render_template('admin/audit_log.html', logs=logs, title='Immutable Audit Logs — Admin')
+
+
+# ---------------------------------------------------------------------------
+# 2. Verification Queue & Private Document Viewer
+# ---------------------------------------------------------------------------
+PROVIDER_MODELS = {
+    'guide': Guide,
+    'taxi': TaxiDriver,
+    'hotel': Hotel,
+    'local_business': LocalBusiness,
+}
+
+
+def _provider_user_id(provider_type, obj):
+    return obj.owner_id if provider_type == 'hotel' else obj.user_id
+
+
+def _serialize_verification_item(provider_type, obj):
+    uid = _provider_user_id(provider_type, obj)
+    user = User.query.get(uid) if uid else None
+    docs = VerificationDocument.query.filter_by(
+        provider_type=provider_type, target_id=obj.id
+    ).order_by(VerificationDocument.created_at.desc()).all()
+    doc_payloads = [
+        {
+            'id': d.id,
+            'doc_type': d.doc_type,
+            'original_filename': d.original_filename,
+            'mime_type': d.mime_type,
+            'file_size': d.file_size,
+            'status': d.status,
+            'signed_url': url_for('admin.view_private_doc', token=generate_signed_doc_token(d.id)),
+            'created_at': d.created_at.strftime('%d %b %Y, %I:%M %p') if d.created_at else '',
+        }
+        for d in docs
+    ]
+    return {
+        'provider_type': provider_type,
+        'id': obj.id,
+        'name': obj.name,
+        'district': getattr(obj, 'district', '') or '',
+        'status': obj.status or 'pending',
+        'verification_status': getattr(obj, 'verification_status', 'pending') or 'pending',
+        'rejection_reason': getattr(obj, 'rejection_reason', '') or '',
+        'verified': bool(getattr(obj, 'verified', False)),
+        'featured': bool(getattr(obj, 'featured', False)),
+        'user_name': user.name if user else 'Unlinked',
+        'user_email': user.email if user else '',
+        'user_id': uid,
+        'created_at': obj.created_at.strftime('%d %b %Y') if getattr(obj, 'created_at', None) else '—',
+        'docs': doc_payloads,
+    }
+
+
+@bp.route('/verification')
+def verification():
+    category = request.args.get('category', 'all').strip()
+    status_filter = request.args.get('status', 'pending').strip()
+    q = request.args.get('q', '').strip().lower()
+
+    items = []
+    types_to_query = [category] if category in PROVIDER_MODELS else list(PROVIDER_MODELS.keys())
+    for ptype in types_to_query:
+        model = PROVIDER_MODELS[ptype]
+        for obj in model.query.order_by(model.id.desc()).all():
+            item = _serialize_verification_item(ptype, obj)
+            norm_status = 'approved' if item['status'] in ('live', 'approved') else item['status']
+            if status_filter != 'all':
+                if status_filter == 'pending' and norm_status not in ('pending', 'reupload_requested', 'changes_requested'):
+                    continue
+                elif status_filter != 'pending' and norm_status != status_filter and item['verification_status'] != status_filter:
+                    continue
+            if q:
+                hay = f"{item['name']} {item['district']} {item['user_name']} {item['user_email']}".lower()
+                if q not in hay:
+                    continue
+            items.append(item)
+
+    return render_template(
+        'admin/verification.html',
+        items=items,
+        category=category,
+        status_filter=status_filter,
+        query=q,
+        title='Verification Queue — Admin'
+    )
+
+
+@bp.route('/verification/<provider_type>/<int:target_id>/action', methods=['POST'])
+@limiter.limit("60 per minute")
+def verification_action(provider_type, target_id):
+    model = PROVIDER_MODELS.get(provider_type)
+    if not model:
+        abort(404)
+    obj = model.query.get_or_404(target_id)
+    action = (request.form.get('action') or '').strip().lower()
+    reason = (request.form.get('reason') or '').strip()
+
+    if action not in ('approve', 'reject', 'reupload'):
+        flash('Invalid verification action.', 'danger')
+        return redirect(url_for('admin.verification'))
+
+    if action in ('reject', 'reupload') and not reason:
+        flash('A reason is required when rejecting or requesting document re-upload.', 'warning')
+        return redirect(request.referrer or url_for('admin.verification'))
+
+    uid = _provider_user_id(provider_type, obj)
+    docs = VerificationDocument.query.filter_by(provider_type=provider_type, target_id=obj.id).all()
+
+    if action == 'approve':
+        obj.status = 'live'
+        if hasattr(obj, 'verification_status'):
+            obj.verification_status = 'approved'
+        if hasattr(obj, 'verified'):
+            obj.verified = True
+        if hasattr(obj, 'rejection_reason'):
+            obj.rejection_reason = None
+        for d in docs:
+            d.status = 'approved'
+            d.rejection_reason = None
+            d.reviewed_by = current_user.id
+            d.reviewed_at = datetime.utcnow()
+        if uid:
+            db.session.add(Notification(
+                user_id=uid,
+                title=f'{obj.name} Verified & Approved!',
+                message='Your verification documents were approved by Beyond Tour Admin. Your listing is now live on the platform.',
+                category='verification'
+            ))
+        log_audit('approve', provider_type, obj.id, f"Approved {provider_type} '{obj.name}'", reason='Verified by admin')
+        flash(f"{obj.name} approved and published live!", 'success')
+
+    elif action == 'reject':
+        obj.status = 'rejected'
+        if hasattr(obj, 'verification_status'):
+            obj.verification_status = 'rejected'
+        if hasattr(obj, 'verified'):
+            obj.verified = False
+        if hasattr(obj, 'rejection_reason'):
+            obj.rejection_reason = reason
+        for d in docs:
+            d.status = 'rejected'
+            d.rejection_reason = reason
+            d.reviewed_by = current_user.id
+            d.reviewed_at = datetime.utcnow()
+        if uid:
+            db.session.add(Notification(
+                user_id=uid,
+                title=f'Verification Rejected for {obj.name}',
+                message=f'Reason: {reason}. Please update your details and resubmit.',
+                category='verification'
+            ))
+        log_audit('reject', provider_type, obj.id, f"Rejected {provider_type} '{obj.name}'", reason=reason)
+        flash(f"{obj.name} rejected with reason.", 'info')
+
+    else:  # reupload
+        obj.status = 'pending'
+        if hasattr(obj, 'verification_status'):
+            obj.verification_status = 'reupload_requested'
+        if hasattr(obj, 'verified'):
+            obj.verified = False
+        if hasattr(obj, 'rejection_reason'):
+            obj.rejection_reason = reason
+        for d in docs:
+            d.status = 'reupload_requested'
+            d.rejection_reason = reason
+            d.reviewed_by = current_user.id
+            d.reviewed_at = datetime.utcnow()
+        if uid:
+            db.session.add(Notification(
+                user_id=uid,
+                title=f'Document Re-upload Requested for {obj.name}',
+                message=f'Admin requested a clearer document: {reason}',
+                category='verification'
+            ))
+        log_audit('request_reupload', provider_type, obj.id, f"Requested re-upload for {provider_type} '{obj.name}'", reason=reason)
+        flash(f"Re-upload requested for {obj.name}.", 'warning')
+
+    db.session.commit()
+    return redirect(request.referrer or url_for('admin.verification'))
+
+
+@bp.route('/documents/view/<token>')
+def view_private_doc(token):
+    """Serve private verification document exclusively to authenticated admins via short-lived signed URL."""
+    doc_id = verify_signed_doc_token(token, max_age_seconds=300)
+    if not doc_id:
+        abort(403)
+    doc = VerificationDocument.query.get_or_404(doc_id)
+    resp = send_from_directory(
+        get_private_doc_dir(),
+        doc.stored_filename,
+        mimetype=doc.mime_type,
+        as_attachment=False
+    )
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
+# ---------------------------------------------------------------------------
+# 3. Unified Listings Management (Homestays, Taxis, Guides, Local Businesses)
+# ---------------------------------------------------------------------------
+@bp.route('/listings')
+def listings():
+    category = request.args.get('category', 'all').strip()
+    status_filter = request.args.get('status', 'all').strip()
+    sort_by = request.args.get('sort', 'newest').strip()
+    q = request.args.get('q', '').strip().lower()
+    page = max(1, request.args.get('page', 1, type=int))
+    per_page = 15
+
+    rows = []
+    types_to_query = [category] if category in PROVIDER_MODELS else list(PROVIDER_MODELS.keys())
+    for ptype in types_to_query:
+        model = PROVIDER_MODELS[ptype]
+        for obj in model.query.all():
+            item = _serialize_verification_item(ptype, obj)
+            norm = 'approved' if item['status'] in ('live', 'approved') else item['status']
+            item['norm_status'] = norm
+            if status_filter != 'all' and norm != status_filter:
+                continue
+            if q:
+                hay = f"{item['name']} {item['district']} {item['user_name']}".lower()
+                if q not in hay:
+                    continue
+            rows.append(item)
+
+    if sort_by == 'name':
+        rows.sort(key=lambda r: (r['name'] or '').lower())
+    else:
+        rows.sort(key=lambda r: r['id'], reverse=True)
+
+    total = len(rows)
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    paged_rows = rows[(page - 1) * per_page: page * per_page]
+
+    return render_template(
+        'admin/listings.html',
+        rows=paged_rows,
+        total=total,
+        page=page,
+        total_pages=total_pages,
+        category=category,
+        status_filter=status_filter,
+        sort_by=sort_by,
+        query=q,
+        title='Listings Management — Admin'
+    )
+
+
+@bp.route('/listings/<provider_type>/<int:target_id>/toggle-featured', methods=['POST'])
+@limiter.limit("60 per minute")
+def listing_toggle_featured(provider_type, target_id):
+    model = PROVIDER_MODELS.get(provider_type)
+    if not model:
+        abort(404)
+    obj = model.query.get_or_404(target_id)
+    obj.featured = not bool(getattr(obj, 'featured', False))
+    db.session.commit()
+    state = 'featured' if obj.featured else 'unfeatured'
+    log_audit('update', provider_type, obj.id, f"Marked {provider_type} '{obj.name}' as {state}")
+    flash(f"'{obj.name}' is now {state}.", 'success')
+    return redirect(request.referrer or url_for('admin.listings'))
+
+
+@bp.route('/listings/<provider_type>/<int:target_id>/status', methods=['POST'])
+@limiter.limit("60 per minute")
+def listing_set_status(provider_type, target_id):
+    model = PROVIDER_MODELS.get(provider_type)
+    if not model:
+        abort(404)
+    obj = model.query.get_or_404(target_id)
+    new_status = (request.form.get('status') or '').strip().lower()
+    if new_status not in ('live', 'pending', 'rejected', 'suspended'):
+        flash('Invalid status.', 'danger')
+        return redirect(request.referrer or url_for('admin.listings'))
+    obj.status = new_status
+    if new_status == 'live' and hasattr(obj, 'verified'):
+        obj.verified = True
+        if hasattr(obj, 'verification_status'):
+            obj.verification_status = 'approved'
+    elif new_status in ('rejected', 'suspended') and hasattr(obj, 'verified'):
+        obj.verified = False
+    db.session.commit()
+    log_audit('update', provider_type, obj.id, f"Set {provider_type} '{obj.name}' status to {new_status}")
+    flash(f"Updated '{obj.name}' status to {new_status}.", 'info')
+    return redirect(request.referrer or url_for('admin.listings'))
+
+
+# ---------------------------------------------------------------------------
+# 4. Content Moderation (Reviews Delete)
+# ---------------------------------------------------------------------------
+@bp.route('/reviews/<int:review_id>/delete', methods=['POST'])
+@limiter.limit("60 per minute")
+def review_delete(review_id):
+    rev = Review.query.get_or_404(review_id)
+    db.session.delete(rev)
+    db.session.commit()
+    log_audit('delete', 'review', review_id, f"Deleted review #{review_id}")
+    flash(f"Review #{review_id} deleted.", 'info')
+    return redirect(request.referrer or url_for('admin.community'))
+
+
+# ---------------------------------------------------------------------------
+# 5. Users & Roles Management
+# ---------------------------------------------------------------------------
+@bp.route('/users')
+def users():
+    role_filter = request.args.get('role', 'all').strip()
+    q = request.args.get('q', '').strip()
+    page = max(1, request.args.get('page', 1, type=int))
+
+    query = User.query
+    if role_filter != 'all':
+        query = query.filter_by(role=role_filter)
+    if q:
+        query = query.filter(db.or_(User.name.ilike(f'%{q}%'), User.email.ilike(f'%{q}%')))
+
+    pagination = query.order_by(User.created_at.desc()).paginate(page=page, per_page=20)
+    return render_template(
+        'admin/users.html',
+        pagination=pagination,
+        users=pagination.items,
+        role_filter=role_filter,
+        query=q,
+        title='Users & Roles — Admin'
+    )
+
+
+@bp.route('/users/<int:user_id>/toggle-suspend', methods=['POST'])
+@limiter.limit("60 per minute")
+def user_toggle_suspend(user_id):
+    user = User.query.get_or_404(user_id)
+    if user.id == current_user.id:
+        flash('You cannot suspend your own admin account.', 'warning')
+        return redirect(url_for('admin.users'))
+
+    reason = (request.form.get('reason') or '').strip()
+    user.is_active_account = not user.is_active_account
+    user.suspension_reason = reason if not user.is_active_account else None
+    db.session.commit()
+    action = 'restore_user' if user.is_active_account else 'suspend_user'
+    log_audit(action, 'user', user.id, f"{action} for {user.email}", reason=reason or None)
+    flash(f"User {user.email} is now {'active' if user.is_active_account else 'suspended'}.", 'info')
+    return redirect(request.referrer or url_for('admin.users'))
+
+
+@bp.route('/users/<int:user_id>/revoke-verification', methods=['POST'])
+@limiter.limit("60 per minute")
+def user_revoke_verification(user_id):
+    user = User.query.get_or_404(user_id)
+    reason = (request.form.get('reason') or 'Verification revoked by administrator').strip()
+    for g in Guide.query.filter_by(user_id=user.id).all():
+        g.verified = False
+        g.status = 'pending'
+        g.verification_status = 'rejected'
+        g.rejection_reason = reason
+    for t in TaxiDriver.query.filter_by(user_id=user.id).all():
+        t.verified = False
+        t.status = 'pending'
+        t.verification_status = 'rejected'
+        t.rejection_reason = reason
+    for h in Hotel.query.filter_by(owner_id=user.id).all():
+        h.status = 'pending'
+        h.verification_status = 'rejected'
+        h.rejection_reason = reason
+    for b in LocalBusiness.query.filter_by(user_id=user.id).all():
+        b.verified = False
+        b.status = 'pending'
+        b.verification_status = 'rejected'
+        b.rejection_reason = reason
+
+    db.session.add(Notification(
+        user_id=user.id,
+        title='Verification Revoked',
+        message=f'Your provider verification was revoked: {reason}',
+        category='verification'
+    ))
+    db.session.commit()
+    log_audit('revoke_verification', 'user', user.id, f"Revoked verification for {user.email}", reason=reason)
+    flash(f"Revoked verification for {user.name}.", 'warning')
+    return redirect(request.referrer or url_for('admin.users'))
+
+
+@bp.route('/users/<int:user_id>/toggle-2fa', methods=['POST'])
+@limiter.limit("30 per minute")
+def user_toggle_2fa(user_id):
+    user = User.query.get_or_404(user_id)
+    user.two_factor_enabled = not bool(user.two_factor_enabled)
+    if user.two_factor_enabled and not user.totp_secret:
+        user.totp_secret = secrets.token_hex(16)
+    db.session.commit()
+    log_audit('update', 'user', user.id, f"{'Enabled' if user.two_factor_enabled else 'Disabled'} 2FA hook for {user.email}")
+    flash(f"2FA hook {'enabled' if user.two_factor_enabled else 'disabled'} for {user.email}.", 'success')
+    return redirect(request.referrer or url_for('admin.users'))

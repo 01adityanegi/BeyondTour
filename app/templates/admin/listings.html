@@ -1,0 +1,120 @@
+{% extends 'admin/_admin_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+    <div>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal">Listings Management</h1>
+      <p class="text-xs text-charcoal/60 mt-0.5">Manage Homestays, Taxis, Guides, and Local Businesses ({{ total }} matching).</p>
+    </div>
+
+    <form method="GET" action="{{ url_for('admin.listings') }}" class="flex flex-wrap items-center gap-2 text-xs">
+      <input type="search" name="q" value="{{ query }}" placeholder="Search name, district, owner..."
+             class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+      <select name="category" class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+        <option value="all" {{ 'selected' if category == 'all' else '' }}>All Categories</option>
+        <option value="hotel" {{ 'selected' if category == 'hotel' else '' }}>Homestays</option>
+        <option value="taxi" {{ 'selected' if category == 'taxi' else '' }}>Taxis</option>
+        <option value="guide" {{ 'selected' if category == 'guide' else '' }}>Guides</option>
+        <option value="local_business" {{ 'selected' if category == 'local_business' else '' }}>Local Businesses</option>
+      </select>
+      <select name="status" class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+        <option value="all" {{ 'selected' if status_filter == 'all' else '' }}>All Statuses</option>
+        <option value="pending" {{ 'selected' if status_filter == 'pending' else '' }}>Pending</option>
+        <option value="approved" {{ 'selected' if status_filter == 'approved' else '' }}>Approved</option>
+        <option value="rejected" {{ 'selected' if status_filter == 'rejected' else '' }}>Rejected</option>
+        <option value="suspended" {{ 'selected' if status_filter == 'suspended' else '' }}>Suspended</option>
+      </select>
+      <select name="sort" class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+        <option value="newest" {{ 'selected' if sort_by == 'newest' else '' }}>Newest First</option>
+        <option value="name" {{ 'selected' if sort_by == 'name' else '' }}>Name (A-Z)</option>
+      </select>
+      <button type="submit" class="px-4 py-2 rounded-xl bg-pine text-white font-bold cursor-pointer">Filter</button>
+    </form>
+  </div>
+
+  <div class="bg-surface rounded-2xl border border-stone/60 shadow-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-ivory border-b border-stone/50 text-charcoal/60 uppercase text-[10px] tracking-wider">
+          <tr>
+            <th class="px-4 py-3">Listing</th>
+            <th class="px-4 py-3">Category</th>
+            <th class="px-4 py-3">District</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Featured</th>
+            <th class="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone/30">
+          {% for r in rows %}
+          <tr class="hover:bg-ivory/50">
+            <td class="px-4 py-3.5">
+              <div class="font-bold text-charcoal">{{ r.name }}</div>
+              <div class="text-[11px] text-charcoal/55">Owner: {{ r.user_name }}</div>
+            </td>
+            <td class="px-4 py-3.5 uppercase font-semibold text-charcoal/70">{{ r.provider_type|replace('_', ' ') }}</td>
+            <td class="px-4 py-3.5 text-charcoal/75">{{ r.district or '—' }}</td>
+            <td class="px-4 py-3.5">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase
+                {% if r.norm_status == 'approved' %}bg-emerald-100 text-emerald-800
+                {% elif r.norm_status in ('rejected', 'suspended') %}bg-red-100 text-red-700
+                {% else %}bg-amber-100 text-amber-800{% endif %}">
+                {{ r.norm_status }}
+              </span>
+            </td>
+            <td class="px-4 py-3.5">
+              <form method="POST" action="{{ url_for('admin.listing_toggle_featured', provider_type=r.provider_type, target_id=r.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit"
+                        class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer {{ 'bg-amber-100 text-amber-800 border border-amber-300' if r.featured else 'bg-ivory text-charcoal/60 border border-stone/50' }}">
+                  {{ '★ Featured' if r.featured else '☆ Feature' }}
+                </button>
+              </form>
+            </td>
+            <td class="px-4 py-3.5 text-right space-x-1">
+              {% if r.norm_status != 'approved' %}
+              <form method="POST" action="{{ url_for('admin.listing_set_status', provider_type=r.provider_type, target_id=r.id) }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="live">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-pine text-white font-bold cursor-pointer">Approve</button>
+              </form>
+              {% endif %}
+              {% if r.norm_status != 'suspended' %}
+              <form method="POST" action="{{ url_for('admin.listing_set_status', provider_type=r.provider_type, target_id=r.id) }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="suspended">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 font-bold cursor-pointer">Suspend</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="px-4 py-10 text-center text-charcoal/55">No listings match your filters.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  {% if total_pages > 1 %}
+  <div class="flex items-center justify-between text-xs">
+    <span class="text-charcoal/60">Page {{ page }} of {{ total_pages }}</span>
+    <div class="flex gap-1.5">
+      {% if page > 1 %}
+      <a href="{{ url_for('admin.listings', page=page-1, category=category, status=status_filter, sort=sort_by, q=query) }}"
+         class="px-3 py-1.5 rounded-lg bg-surface border border-stone/60">Prev</a>
+      {% endif %}
+      {% if page < total_pages %}
+      <a href="{{ url_for('admin.listings', page=page+1, category=category, status=status_filter, sort=sort_by, q=query) }}"
+         class="px-3 py-1.5 rounded-lg bg-surface border border-stone/60">Next</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

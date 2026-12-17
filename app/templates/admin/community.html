@@ -1,58 +1,83 @@
-{% extends 'admin/base.html' %}
-{% block title %}Community Moderation Queue — Beyond Tour Admin{% endblock %}
+{% extends 'admin/_admin_base.html' %}
+{% block title %}{{ title }}{% endblock %}
 
-{% block admin_content %}
-<div>
-
-  <!-- Header & Filters -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+{% block content %}
+<div class="space-y-8">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
     <div>
-      <h2 class="font-serif text-2xl font-bold text-charcoal">Community Content Moderation</h2>
-      <p class="text-xs text-charcoal/60 mt-0.5">Manage traveler trip stories, tips, photo shares, and reported posts</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal">Content Moderation</h1>
+      <p class="text-xs text-charcoal/60 mt-0.5">Review, hide, restore, unflag, or delete community posts and traveler reviews.</p>
     </div>
-
-    <!-- Filter Tabs -->
-    <div class="inline-flex items-center bg-surface rounded-2xl p-1 gap-1 border border-stone/60 shadow-2xs">
-      <a href="{{ url_for('admin.community') }}?filter=all"
-         class="px-4 py-2 rounded-xl text-xs font-bold transition-all
-         {% if filter_mode == 'all' or not filter_mode %}bg-terracotta text-white shadow-sm{% else %}text-charcoal/70 hover:text-charcoal{% endif %}">
+    <div class="flex gap-2 text-xs font-semibold">
+      <a href="{{ url_for('admin.community', filter='all') }}"
+         class="px-3.5 py-2 rounded-xl border {{ 'bg-pine text-white border-pine' if filter_mode == 'all' else 'bg-surface border-stone/60 text-charcoal' }}">
         All Posts
       </a>
-      <a href="{{ url_for('admin.community') }}?filter=flagged"
-         class="px-4 py-2 rounded-xl text-xs font-bold transition-all
-         {% if filter_mode == 'flagged' %}bg-terracotta text-white shadow-sm{% else %}text-charcoal/70 hover:text-charcoal{% endif %}">
-        Flagged Only
+      <a href="{{ url_for('admin.community', filter='flagged') }}"
+         class="px-3.5 py-2 rounded-xl border {{ 'bg-terracotta text-white border-terracotta' if filter_mode == 'flagged' else 'bg-surface border-stone/60 text-charcoal' }}">
+        Flagged Only ({{ admin_flagged_count or 0 }})
       </a>
     </div>
   </div>
 
-  <!-- Posts Table -->
-  <div class="bg-surface rounded-3xl border border-stone/60 shadow-card overflow-hidden">
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-xs">
-        <thead class="bg-ivory/60 text-[11px] uppercase tracking-wider text-charcoal/70 border-b border-stone/30">
-          <tr>
-            <th class="py-3.5 px-5">Story & Author</th>
-            <th class="py-3.5 px-4">Flags</th>
-            <th class="py-3.5 px-4">State</th>
-            <th class="py-3.5 px-4">Engagement</th>
-            <th class="py-3.5 px-5 text-right">Moderation Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-stone/20">
-          {% for post in posts %}
-            {% include 'admin/_community_post_row.html' %}
-          {% else %}
-          <tr>
-            <td colspan="5" class="py-12 text-center text-charcoal/50">
-              No community posts found matching the current filter.
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <!-- Community Posts Table -->
+  <div class="bg-surface rounded-2xl border border-stone/60 shadow-card overflow-hidden">
+    <div class="px-5 py-3.5 bg-ivory border-b border-stone/50 font-serif font-bold text-base text-charcoal">
+      Community Posts ({{ posts|length }})
+    </div>
+    <div class="divide-y divide-stone/30">
+      {% for post in posts %}
+      <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <strong class="text-charcoal text-sm">{{ post.title or ('Post #' ~ post.id) }}</strong>
+            {% if post.is_flagged %}<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-bold text-[10px]">Flagged</span>{% endif %}
+            {% if post.is_hidden %}<span class="px-2 py-0.5 rounded-full bg-stone/40 text-charcoal font-bold text-[10px]">Hidden</span>{% endif %}
+          </div>
+          <p class="text-charcoal/70 line-clamp-2">{{ post.content }}</p>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          {% if post.is_flagged %}
+          <form method="POST" action="{{ url_for('admin.community_unflag', post_id=post.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 font-bold cursor-pointer">Unflag</button>
+          </form>
+          {% endif %}
+          <form method="POST" action="{{ url_for('admin.community_toggle_hidden', post_id=post.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="px-3 py-1.5 rounded-lg {{ 'bg-pine text-white' if post.is_hidden else 'bg-red-100 text-red-700' }} font-bold cursor-pointer">
+              {{ 'Restore' if post.is_hidden else 'Hide' }}
+            </button>
+          </form>
+        </div>
+      </div>
+      {% else %}
+      <div class="p-8 text-center text-xs text-charcoal/55">No posts match this filter.</div>
+      {% endfor %}
     </div>
   </div>
 
+  <!-- Reviews Moderation -->
+  <div class="bg-surface rounded-2xl border border-stone/60 shadow-card overflow-hidden">
+    <div class="px-5 py-3.5 bg-ivory border-b border-stone/50 font-serif font-bold text-base text-charcoal">
+      Recent Traveler Reviews ({{ reviews|length }})
+    </div>
+    <div class="divide-y divide-stone/30">
+      {% for rev in reviews %}
+      <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div>
+          <div class="font-bold text-charcoal">{{ rev.target_type|title }} #{{ rev.target_id }} · ★ {{ rev.rating }}/5</div>
+          <p class="text-charcoal/70 mt-0.5">{{ rev.comment }}</p>
+        </div>
+        <form method="POST" action="{{ url_for('admin.review_delete', review_id=rev.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="px-3 py-1.5 rounded-lg bg-red-100 text-red-700 font-bold cursor-pointer">Delete Review</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="p-8 text-center text-xs text-charcoal/55">No reviews yet.</div>
+      {% endfor %}
+    </div>
+  </div>
 </div>
 {% endblock %}

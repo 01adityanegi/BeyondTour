@@ -14,11 +14,11 @@ def index():
     budget = request.args.get('budget', '').strip()  # '700-1200' | '1200-2000' | '2000-3000'
     sort = request.args.get('sort', 'price_asc').strip()  # 'price_asc' | 'price_desc' | 'rating'
 
-    # Get all listings to compute location card counts
-    all_hotels = Hotel.query.all()
+    # Get all approved/live listings to compute location card counts
+    all_hotels = Hotel.query.filter(Hotel.status.in_(['live', 'approved'])).all()
     location_cards = get_hotel_location_cards(all_hotels)
 
-    query = Hotel.query
+    query = Hotel.query.filter(Hotel.status.in_(['live', 'approved']))
     if district:
         terms = get_district_search_terms(district)
         conditions = []
@@ -95,6 +95,11 @@ def index():
 @bp.route('/<int:hotel_id>')
 def detail(hotel_id):
     hotel = Hotel.query.get_or_404(hotel_id)
+    if hotel.status not in ('live', 'approved'):
+        from flask_login import current_user
+        from flask import abort
+        if not current_user.is_authenticated or (hotel.owner_id != current_user.id and current_user.role not in ('admin', 'tourism_board')):
+            abort(404)
     # Weather at hotel's location (fall back to destination coords if hotel has none)
     weather = get_weather(
         hotel.lat or (hotel.destination.lat if hotel.destination else None),

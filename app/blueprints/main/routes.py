@@ -8,7 +8,10 @@ def index():
     featured_destinations = Destination.query.filter_by(featured=True).limit(6).all()
     recent_festivals = CultureEntry.query.filter_by(entry_type='festival').limit(4).all()
     featured_foods = FoodItem.query.limit(6).all()
-    featured_hotels = Hotel.query.filter_by(featured=True).limit(3).all()
+    featured_hotels = Hotel.query.filter(
+        Hotel.featured.is_(True),
+        Hotel.status.in_(['live', 'approved'])
+    ).limit(3).all()
     return render_template(
         'main/index.html',
         destinations=featured_destinations,

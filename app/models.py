@@ -32,6 +32,10 @@ class User(BaseModel, UserMixin):
     interests = db.Column(db.Text)  # JSON or comma-separated string
     phone_number = db.Column(db.String(20))
     is_active_account = db.Column(db.Boolean, default=True)
+    suspension_reason = db.Column(db.Text)
+    last_active_at = db.Column(db.DateTime, default=datetime.utcnow)
+    totp_secret = db.Column(db.String(64))
+    two_factor_enabled = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     trips = db.relationship('Trip', backref='user', lazy='dynamic')
@@ -182,11 +186,12 @@ class Hotel(BaseModel):
     rating = db.Column(db.Float, default=0.0)
     review_count = db.Column(db.Integer, default=0)
     featured = db.Column(db.Boolean, default=False)
-    status = db.Column(db.String(30), default='live')  # live | pending | changes_requested
+    status = db.Column(db.String(30), default='pending')  # pending | approved | live | rejected | suspended | changes_requested
     admin_note = db.Column(db.Text)
+    rejection_reason = db.Column(db.Text)
     # ID Verification (Safety Module)
-    id_document_url = db.Column(db.String(500))   # Private/signed Cloudinary URL
-    verification_status = db.Column(db.String(20), default='unverified')  # unverified | pending | verified
+    id_document_url = db.Column(db.String(500))   # Private/signed URL
+    verification_status = db.Column(db.String(20), default='pending')  # pending | approved | rejected | reupload_requested
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -211,12 +216,14 @@ class Guide(BaseModel):
     rating = db.Column(db.Float, default=0.0)
     review_count = db.Column(db.Integer, default=0)
     verified = db.Column(db.Boolean, default=False)
+    featured = db.Column(db.Boolean, default=False)
     years_experience = db.Column(db.Integer, default=1)
-    status = db.Column(db.String(30), default='live')  # live | pending | changes_requested
+    status = db.Column(db.String(30), default='pending')  # pending | approved | live | rejected | suspended | changes_requested
     admin_note = db.Column(db.Text)
+    rejection_reason = db.Column(db.Text)
     # ID Verification (Safety Module)
-    id_document_url = db.Column(db.String(500))   # Private/signed Cloudinary URL
-    verification_status = db.Column(db.String(20), default='unverified')  # unverified | pending | verified
+    id_document_url = db.Column(db.String(500))   # Private/signed URL
+    verification_status = db.Column(db.String(20), default='pending')  # pending | approved | rejected | reupload_requested
 
 
 # ---------------------------------------------------------------------------
@@ -385,9 +392,76 @@ class TaxiDriver(BaseModel):
     bio = db.Column(db.Text)
     profile_image = db.Column(db.String(500))
     verified = db.Column(db.Boolean, default=False)
+    featured = db.Column(db.Boolean, default=False)
     is_available = db.Column(db.Boolean, default=True)
-    status = db.Column(db.String(30), default='live')  # live | pending
+    status = db.Column(db.String(30), default='pending')  # pending | approved | live | rejected | suspended
+    verification_status = db.Column(db.String(20), default='pending')
+    rejection_reason = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+
+
+# ---------------------------------------------------------------------------
+# Local Businesses (Shops, Cafes, Craft Studios)
+# ---------------------------------------------------------------------------
+class LocalBusiness(BaseModel):
+    __tablename__ = 'local_businesses'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True, index=True)
+    name = db.Column(db.String(160), nullable=False)
+    category = db.Column(db.String(80), default='Craft Shop')  # Craft Shop | Cafe | Organic Store | Gear Rental
+    region = db.Column(db.String(20), default='kumaon')
+    district = db.Column(db.String(100), default='Almora')
+    address = db.Column(db.String(300))
+    description = db.Column(db.Text)
+    cover_image_url = db.Column(db.String(500))
+    verified = db.Column(db.Boolean, default=False)
+    featured = db.Column(db.Boolean, default=False)
+    status = db.Column(db.String(30), default='pending')  # pending | approved | live | rejected | suspended
+    verification_status = db.Column(db.String(20), default='pending')
+    rejection_reason = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+
+
+# ---------------------------------------------------------------------------
+# Private Verification Documents (Stored outside static/ — Admin signed URLs only)
+# ---------------------------------------------------------------------------
+class VerificationDocument(BaseModel):
+    __tablename__ = 'verification_documents'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    provider_type = db.Column(db.String(30), nullable=False)  # guide | taxi | hotel | local_business
+    target_id = db.Column(db.Integer, nullable=False, index=True)
+    doc_type = db.Column(db.String(50), nullable=False)  # govt_id | guide_license | taxi_permit_rc | homestay_reg | business_reg
+    stored_filename = db.Column(db.String(255), nullable=False)
+    original_filename = db.Column(db.String(255))
+    mime_type = db.Column(db.String(80), nullable=False)
+    file_size = db.Column(db.Integer, default=0)
+    status = db.Column(db.String(30), default='pending')  # pending | approved | rejected | reupload_requested
+    rejection_reason = db.Column(db.Text)
+    reviewed_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by])
+
+
+# ---------------------------------------------------------------------------
+# In-App Notifications
+# ---------------------------------------------------------------------------
+class Notification(BaseModel):
+    __tablename__ = 'notifications'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    title = db.Column(db.String(200), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(30), default='verification')
+    is_read = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
 
     user = db.relationship('User', foreign_keys=[user_id])
 
@@ -433,7 +507,9 @@ class AuditLog(BaseModel):
     action = db.Column(db.String(50), nullable=False) # create | update | delete | approve | request_changes | hide | restore | sos_trigger | id_verify
     target_type = db.Column(db.String(50), nullable=False) # destination | culture | food | hotel | guide | post | comment | site_content | sos | verification
     target_id = db.Column(db.Integer)
+    reason = db.Column(db.Text)
     details = db.Column(db.Text)
+    ip_address = db.Column(db.String(64))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     user = db.relationship('User', backref='audit_logs')

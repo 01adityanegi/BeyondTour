@@ -14,10 +14,10 @@ def index():
     region = request.args.get('region', '').strip()
     district = request.args.get('district', '').strip()
 
-    all_guides = Guide.query.all()
+    all_guides = Guide.query.filter(Guide.status.in_(['live', 'approved'])).all()
     location_cards = get_guide_location_cards(all_guides)
 
-    query = Guide.query
+    query = Guide.query.filter(Guide.status.in_(['live', 'approved']))
     if region:
         query = query.filter_by(region=region)
     if district:
@@ -45,6 +45,10 @@ def index():
 @bp.route('/<int:guide_id>')
 def detail(guide_id):
     guide = Guide.query.get_or_404(guide_id)
+    if guide.status not in ('live', 'approved'):
+        from flask import abort
+        if not current_user.is_authenticated or (guide.user_id != current_user.id and current_user.role not in ('admin', 'tourism_board')):
+            abort(404)
     
     # Parse JSON fields safely
     try:

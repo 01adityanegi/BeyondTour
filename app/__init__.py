@@ -119,6 +119,53 @@ def create_app(config_class=Config):
         db.create_all()
         _seed_new_tables()
 
+    @app.before_request
+    def _security_and_activity_hook():
+        from datetime import datetime, timedelta
+        from flask import request, session, redirect, url_for, render_template_string
+        from flask_login import current_user, logout_user
+        from app.models import SiteContent
+
+        # 1. Maintenance mode check (admins & auth/static always allowed)
+        path = request.path or '/'
+        if not (path.startswith('/admin') or path.startswith('/auth') or path.startswith('/static')):
+            try:
+                mm = SiteContent.query.filter_by(key='maintenance_mode').first()
+                if mm and mm.value.strip().lower() == 'on':
+                    if not (current_user.is_authenticated and current_user.role in ('admin', 'tourism_board')):
+                        return render_template_string(
+                            '<div style="font-family:sans-serif;max-width:520px;margin:80px auto;padding:32px;border:1px solid #ddd;border-radius:16px;text-align:center;">'
+                            '<h1>Scheduled Maintenance</h1>'
+                            '<p>Beyond Tour is currently undergoing scheduled maintenance. Please check back shortly.</p>'
+                            '</div>'
+                        ), 503
+            except Exception:
+                pass
+
+        # 2. Admin inactivity timeout + user activity tracking
+        if current_user.is_authenticated:
+            session.permanent = True
+            now = datetime.utcnow()
+            if current_user.role in ('admin', 'tourism_board'):
+                last_seen_iso = session.get('_admin_last_active')
+                if last_seen_iso:
+                    try:
+                        last_seen = datetime.fromisoformat(last_seen_iso)
+                        if now - last_seen > timedelta(minutes=30):
+                            logout_user()
+                            session.pop('_admin_last_active', None)
+                            return redirect(url_for('auth.login'))
+                    except ValueError:
+                        pass
+                session['_admin_last_active'] = now.isoformat()
+
+            if not current_user.last_active_at or (now - current_user.last_active_at).total_seconds() > 60:
+                try:
+                    current_user.last_active_at = now
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+
     return app
 
 
@@ -126,16 +173,42 @@ def _ensure_sqlite_columns():
     """Add any newly introduced columns to existing SQLite tables safely."""
     try:
         from sqlalchemy import text
-        cols = [row[1] for row in db.session.execute(text("PRAGMA table_info(bookings)")).fetchall()]
-        if cols:
-            for col_name, col_type in [
+        table_updates = {
+            'bookings': [
                 ('advance_amount', 'INTEGER DEFAULT 0'),
                 ('commission_amount', 'INTEGER DEFAULT 0'),
                 ('net_payout', 'INTEGER DEFAULT 0'),
-            ]:
-                if col_name not in cols:
-                    db.session.execute(text(f"ALTER TABLE bookings ADD COLUMN {col_name} {col_type}"))
-            db.session.commit()
+            ],
+            'users': [
+                ('suspension_reason', 'TEXT'),
+                ('last_active_at', 'DATETIME'),
+                ('totp_secret', 'VARCHAR(64)'),
+                ('two_factor_enabled', 'BOOLEAN DEFAULT 0'),
+            ],
+            'hotels': [
+                ('rejection_reason', 'TEXT'),
+            ],
+            'guides': [
+                ('featured', 'BOOLEAN DEFAULT 0'),
+                ('rejection_reason', 'TEXT'),
+            ],
+            'taxi_drivers': [
+                ('featured', 'BOOLEAN DEFAULT 0'),
+                ('verification_status', "VARCHAR(20) DEFAULT 'pending'"),
+                ('rejection_reason', 'TEXT'),
+            ],
+            'audit_logs': [
+                ('reason', 'TEXT'),
+                ('ip_address', 'VARCHAR(64)'),
+            ],
+        }
+        for table, additions in table_updates.items():
+            cols = [row[1] for row in db.session.execute(text(f"PRAGMA table_info({table})")).fetchall()]
+            if cols:
+                for col_name, col_type in additions:
+                    if col_name not in cols:
+                        db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_type}"))
+        db.session.commit()
     except Exception as e:
         db.session.rollback()
         import logging

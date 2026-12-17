@@ -9,7 +9,8 @@ from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash
 from app.blueprints.auth import bp
 from app.extensions import db, limiter
-from app.models import User, Guide, TaxiDriver
+from app.models import User, Guide, TaxiDriver, Hotel, LocalBusiness, VerificationDocument
+from app.doc_security import save_private_document
 
 # Firebase Admin SDK stub / integration
 try:
@@ -242,6 +243,22 @@ def _handle_signup(role_slug='traveler'):
             flash('This email address is already registered. Please sign in.', 'warning')
             return redirect(url_for('auth.login'))
 
+        doc_meta = None
+        if db_role in ('guide', 'taxi_driver', 'hotel_owner', 'local_business'):
+            doc_file = request.files.get('verification_doc')
+            doc_meta, doc_err = save_private_document(doc_file)
+            if doc_err:
+                flash(doc_err, 'danger')
+                return render_template(
+                    'auth/signup.html',
+                    title=f"{role_cfg['title']} — Beyond Tour",
+                    active_role=active_slug,
+                    role_cfg=role_cfg,
+                    signup_roles=SIGNUP_ROLES,
+                    prefill_name=name,
+                    prefill_email=email,
+                )
+
         user_bio = bio_input or (f"{business_name} ({district})" if business_name else '')
         user = User(
             name=name,
@@ -257,7 +274,11 @@ def _handle_signup(role_slug='traveler'):
         db.session.add(user)
         db.session.flush()
 
-        # If registering as a Guide, create a linked Guide profile so travelers can message them on-site
+        provider_type = None
+        target_id = None
+        doc_type = 'govt_id'
+
+        # All new provider profiles & listings default to status='pending' until Admin verifies
         if db_role == 'guide':
             langs = [l.strip() for l in languages_input.split(',') if l.strip()] if languages_input else ['Hindi', 'English']
             specs = [s.strip() for s in specialties_input.split(',') if s.strip()] if specialties_input else ['Cultural Walks', 'Himalayan Treks']
@@ -266,7 +287,7 @@ def _handle_signup(role_slug='traveler'):
                 name=name,
                 specialties=json.dumps(specs),
                 languages=json.dumps(langs),
-                bio=bio_input or f"Verified local guide based in {district}, {region.capitalize()}, available for personalized cultural and mountain journeys.",
+                bio=bio_input or f"Local guide based in {district}, {region.capitalize()}, pending verification.",
                 daily_rate=daily_rate,
                 region=region,
                 district=district,
@@ -274,12 +295,14 @@ def _handle_signup(role_slug='traveler'):
                 profile_image='/static/images/guides/default_guide.jpg',
                 verified=False,
                 years_experience=1,
-                status='live',
+                status='pending',
+                verification_status='pending',
             )
             db.session.add(guide_profile)
+            db.session.flush()
+            provider_type, target_id, doc_type = 'guide', guide_profile.id, 'guide_license'
 
-        # If registering as a Taxi Driver, create a linked TaxiDriver profile
-        if db_role == 'taxi_driver':
+        elif db_role == 'taxi_driver':
             taxi_profile = TaxiDriver(
                 user_id=user.id,
                 name=name,
@@ -291,11 +314,62 @@ def _handle_signup(role_slug='traveler'):
                 routes_covered=f"{district} Local & Hill Transfers",
                 rate_per_day=daily_rate,
                 rate_per_km=18,
-                bio=bio_input or f"Verified local mountain taxi driver based in {district}, {region.capitalize()}.",
-                status='live',
+                bio=bio_input or f"Local mountain taxi driver based in {district}, pending verification.",
+                verified=False,
+                status='pending',
+                verification_status='pending',
                 is_available=True,
             )
             db.session.add(taxi_profile)
+            db.session.flush()
+            provider_type, target_id, doc_type = 'taxi', taxi_profile.id, 'taxi_permit_rc'
+
+        elif db_role == 'hotel_owner':
+            hotel_profile = Hotel(
+                owner_id=user.id,
+                name=business_name or f"{name}'s Homestay",
+                hotel_type='homestay',
+                district=district,
+                price_min=1200,
+                price_max=2500,
+                host_name=name,
+                status='pending',
+                verification_status='pending',
+                cover_image_url='https://images.unsplash.com/photo-1587061949409-02df41d5e562?w=800&q=80',
+            )
+            db.session.add(hotel_profile)
+            db.session.flush()
+            provider_type, target_id, doc_type = 'hotel', hotel_profile.id, 'homestay_reg'
+
+        elif db_role == 'local_business':
+            biz_profile = LocalBusiness(
+                user_id=user.id,
+                name=business_name or f"{name}'s Local Shop",
+                category='Craft Shop',
+                region=region,
+                district=district,
+                description=user_bio or f"Local Uttarakhand business in {district}, pending verification.",
+                verified=False,
+                status='pending',
+                verification_status='pending',
+            )
+            db.session.add(biz_profile)
+            db.session.flush()
+            provider_type, target_id, doc_type = 'local_business', biz_profile.id, 'business_reg'
+
+        if doc_meta and provider_type and target_id:
+            vdoc = VerificationDocument(
+                user_id=user.id,
+                provider_type=provider_type,
+                target_id=target_id,
+                doc_type=doc_type,
+                stored_filename=doc_meta['stored_filename'],
+                original_filename=doc_meta['original_filename'],
+                mime_type=doc_meta['mime_type'],
+                file_size=doc_meta['file_size'],
+                status='pending',
+            )
+            db.session.add(vdoc)
 
         db.session.commit()
 
