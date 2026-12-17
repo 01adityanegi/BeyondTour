@@ -71,7 +71,7 @@
         <div class="flex items-start justify-between gap-3 mb-3">
           <div>
             <div class="flex items-center gap-2">
-              <h2 class="font-serif text-xl font-bold text-charcoal">{{ t.name }}</h2>
+              <a href="{{ url_for('taxis.detail', taxi_id=t.id) }}" class="font-serif text-xl font-bold text-charcoal hover:text-terracotta transition-colors">{{ t.name }}</a>
               {% if t.verified %}
               <span class="px-2 py-0.5 rounded-full bg-sage/15 text-sage text-[10px] font-bold">Verified</span>
               {% endif %}
@@ -94,23 +94,29 @@
         </div>
       </div>
 
-      <div class="pt-4 border-t border-stone/40 flex items-center justify-between gap-3">
+      <div class="pt-4 border-t border-stone/40 flex items-center justify-between gap-2">
         <div>
           <span class="font-serif text-lg font-bold text-terracotta">₹{{ (t.rate_per_day or 2800)|format_number }}</span>
           <span class="text-[11px] text-charcoal/55">/day · ₹{{ t.rate_per_km or 18 }}/km</span>
         </div>
-        {% if current_user.is_authenticated %}
-        <button type="button"
-                @click="openBooking({ id: {{ t.id }}, name: {{ t.name|tojson }}, rate: {{ t.rate_per_day or 2800 }}, model: {{ (t.vehicle_model or t.vehicle_type)|tojson }} })"
-                class="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold transition-colors cursor-pointer">
-          Book Taxi
-        </button>
-        {% else %}
-        <a href="{{ url_for('auth.login') }}"
-           class="px-4 py-2 rounded-xl bg-pine text-white text-xs font-bold hover:bg-charcoal transition-colors">
-          Sign in to Book
-        </a>
-        {% endif %}
+        <div class="flex items-center gap-1.5">
+          <a href="{{ url_for('taxis.detail', taxi_id=t.id) }}"
+             class="px-3 py-2 rounded-xl bg-ivory border border-stone/60 text-charcoal hover:border-terracotta text-xs font-bold transition-colors">
+            Profile
+          </a>
+          {% if current_user.is_authenticated %}
+          <button type="button"
+                  @click="openBooking({ id: {{ t.id }}, name: {{ t.name|tojson }}, rate: {{ t.rate_per_day or 2800 }}, model: {{ (t.vehicle_model or t.vehicle_type)|tojson }} })"
+                  class="px-3.5 py-2 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold transition-colors cursor-pointer">
+            Book
+          </button>
+          {% else %}
+          <a href="{{ url_for('auth.login') }}"
+             class="px-3.5 py-2 rounded-xl bg-pine text-white text-xs font-bold hover:bg-charcoal transition-colors">
+            Book
+          </a>
+          {% endif %}
+        </div>
       </div>
     </div>
     {% endfor %}

@@ -36,7 +36,9 @@ def validate_password_strength(password):
 
 
 def _post_login_redirect(user, next_page=None):
-    """Route business roles directly to their business workspace."""
+    """Route admin and business roles directly to their respective portals."""
+    if user.role in ('admin', 'tourism_board'):
+        return redirect(url_for('admin.index'))
     if user.role == 'guide':
         return redirect(url_for('guides.guide_inbox'))
     if user.role == 'taxi_driver':

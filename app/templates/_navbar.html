@@ -30,8 +30,11 @@
     <div class="flex items-center justify-between h-20">
 
 
+      {% set is_admin_user = current_user.is_authenticated and current_user.role in ['admin', 'tourism_board'] %}
       {% set is_business_user = current_user.is_authenticated and current_user.role in ['guide', 'hotel_owner', 'local_business', 'taxi_driver', 'business'] %}
-      {% if is_business_user %}
+      {% if is_admin_user %}
+        {% set brand_href = url_for('admin.index') %}
+      {% elif is_business_user %}
         {% if current_user.role == 'guide' %}
           {% set brand_href = url_for('guides.guide_inbox') %}
         {% elif current_user.role == 'taxi_driver' %}
@@ -59,7 +62,16 @@
 
 
       <div class="hidden lg:flex items-center gap-6">
-        {% if is_business_user %}
+        {% if is_admin_user %}
+          {% set nav_links = [
+            ('admin.index', 'Admin Panel'),
+            ('admin.verification', 'Verification Queue'),
+            ('admin.listings', 'Listings'),
+            ('admin.destinations', 'Add Locations'),
+            ('admin.users', 'Users & Roles'),
+            ('admin.audit_log', 'Audit Logs')
+          ] %}
+        {% elif is_business_user %}
           {% if current_user.role == 'guide' %}
             {% set nav_links = [
               ('guides.guide_inbox', 'Inbox & Booked Calendar'),
@@ -106,7 +118,7 @@
 
       <!-- Right: Search + Auth State -->
       <div class="hidden lg:flex items-center gap-4">
-        {% if not is_business_user %}
+        {% if not is_business_user and not is_admin_user %}
         <!-- Lucide Search Icon -->
         <button @click="searchOpen = true"
           class="p-2 text-ivory/80 hover:text-ivory hover:bg-white/5 rounded-full transition-colors focus:outline-none"
@@ -116,7 +128,7 @@
         {% endif %}
 
         {% if current_user.is_authenticated %}
-        {% if not is_business_user %}
+        {% if not is_business_user and not is_admin_user %}
         <!-- Plan Trip Action -->
         <a href="{{ url_for('trip_planner.index') }}"
           class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-ivory text-xs font-semibold tracking-wide uppercase transition-all flex items-center gap-2">
@@ -166,7 +178,7 @@
               {% endif %}
             </div>
             <div class="py-1">
-              {% if not is_business_user %}
+              {% if not is_business_user and not is_admin_user %}
               <a href="{{ url_for('my_trips.index') }}"
                 class="flex items-center gap-3 px-4 py-2.5 text-sm text-charcoal hover:bg-ivory hover:text-terracotta transition-colors">
                 <i data-lucide="map" class="w-4 h-4 text-charcoal/60"></i>

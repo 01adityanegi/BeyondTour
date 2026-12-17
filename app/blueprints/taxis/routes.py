@@ -1,10 +1,10 @@
 import json
 from datetime import datetime, timedelta
-from flask import render_template, request, redirect, url_for, flash, jsonify
+from flask import render_template, request, redirect, url_for, flash, jsonify, abort
 from flask_login import login_required, current_user
 from app.blueprints.taxis import bp
 from app.extensions import db
-from app.models import TaxiDriver, Booking
+from app.models import TaxiDriver, Booking, Review
 from app.payment_utils import compute_payment_breakdown
 
 
@@ -36,6 +36,37 @@ def index():
         active_district=district,
         active_vehicle_type=vehicle_type,
         title='Mountain Taxis & Local Drivers — Beyond Tour'
+    )
+
+
+@bp.route('/<int:taxi_id>')
+def detail(taxi_id):
+    """Dedicated Taxi Driver profile page with availability calendar, routes, and booking."""
+    taxi = TaxiDriver.query.get_or_404(taxi_id)
+    if taxi.status not in ('live', 'approved'):
+        if not current_user.is_authenticated or (taxi.user_id != current_user.id and current_user.role not in ('admin', 'tourism_board')):
+            abort(404)
+
+    booked_dates = set()
+    confirmed = Booking.query.filter_by(target_type='taxi', target_id=taxi.id, status='confirmed').all()
+    for cb in confirmed:
+        if cb.check_in:
+            end_d = cb.check_out if (cb.check_out and cb.check_out >= cb.check_in) else cb.check_in
+            cur_d = cb.check_in
+            while cur_d <= end_d:
+                booked_dates.add(cur_d.isoformat())
+                cur_d += timedelta(days=1)
+
+    reviews = Review.query.filter_by(target_type='taxi', target_id=taxi.id).order_by(Review.created_at.desc()).all()
+    routes_list = [r.strip() for r in (taxi.routes_covered or '').split(',') if r.strip()]
+
+    return render_template(
+        'taxis/detail.html',
+        taxi=taxi,
+        routes_list=routes_list,
+        booked_dates=sorted(booked_dates),
+        reviews=reviews,
+        title=f'{taxi.name} — Verified Mountain Taxi | Beyond Tour'
     )
 
 

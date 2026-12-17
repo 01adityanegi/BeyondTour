@@ -53,13 +53,14 @@
             ('admin.index', 'layout-dashboard', 'Overview & Analytics', 0),
             ('admin.verification', 'shield-check', 'Verification Queue', admin_pending.total if admin_pending else 0),
             ('admin.listings', 'building-2', 'Listings Management', 0),
+            ('admin.destinations', 'map-pin', 'Locations & Destinations', 0),
             ('admin.community', 'message-square-warning', 'Content Moderation', admin_flagged_count or 0),
             ('admin.users', 'users', 'Users & Roles', 0),
             ('admin.audit_log', 'scroll-text', 'Audit Logs', 0),
             ('admin.site_content', 'settings', 'Site Settings', 0)
           ] %}
           {% for endpoint, icon, label, badge in nav_items %}
-          {% set active = (request.endpoint == endpoint) %}
+          {% set active = (request.endpoint == endpoint) or (endpoint == 'admin.destinations' and request.endpoint in ['admin.destination_new', 'admin.destination_edit']) %}
           <a href="{{ url_for(endpoint) }}"
              class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl transition-colors
                     {{ 'bg-terracotta text-white font-bold shadow-sm' if active else 'text-ivory/80 hover:bg-white/10 hover:text-white' }}">
