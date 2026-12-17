@@ -171,6 +171,17 @@ def book_guide(guide_id):
         message=full_message
     )
     db.session.add(booking)
+    db.session.flush()
+
+    inbox_msg = GuideMessage(
+        guide_id=guide.id,
+        traveler_id=current_user.id,
+        sender_id=current_user.id,
+        sender_role='traveler',
+        message=_build_booking_inbox_message(booking, num_days, full_message),
+        is_read=False
+    )
+    db.session.add(inbox_msg)
     db.session.commit()
 
     if is_ajax:
@@ -189,6 +200,26 @@ def book_guide(guide_id):
 
     flash(f'Booking request sent to {guide.name}! Reference ID: #{booking.id}.', 'success')
     return redirect(url_for('guides.detail', guide_id=guide.id))
+
+
+def _build_booking_inbox_message(booking, num_days: int, details: str) -> str:
+    """Format a guide booking request as a readable inbox message."""
+    date_range = (
+        f"{booking.check_in.strftime('%b %d, %Y')} – {booking.check_out.strftime('%b %d, %Y')}"
+        if booking.check_out and booking.check_out != booking.check_in
+        else booking.check_in.strftime('%b %d, %Y')
+    )
+    days_label = f"{num_days} day{'s' if num_days != 1 else ''}"
+    guests_label = f"{booking.guests} traveler{'s' if booking.guests != 1 else ''}"
+    total_str = f"₹{booking.total_amount:,}" if booking.total_amount is not None else "TBD"
+
+    header = (
+        f"📅 New Booking Request (#{booking.id})\n"
+        f"Dates: {date_range} ({days_label})\n"
+        f"Group Size: {guests_label}\n"
+        f"Estimated Total: {total_str}"
+    )
+    return f"{header}\n\n{details}" if details else header
 
 
 def _get_guide_for_user(user):
