@@ -144,8 +144,33 @@
       </div>
 
       <!-- Booked Calendar -->
+      <script>
+        window.__TAXI_BOOKED_CALENDAR__ = {{ booked_calendar_json | safe }};
+        function taxiBookedCalendar(bookedMap) {
+          const now = new Date();
+          return {
+            bookedMap: bookedMap || {},
+            year: now.getFullYear(),
+            month: now.getMonth(),
+            monthLabel() { return new Date(this.year, this.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); },
+            prevMonth() { if (this.month === 0) { this.month = 11; this.year--; } else { this.month--; } },
+            nextMonth() { if (this.month === 11) { this.month = 0; this.year++; } else { this.month++; } },
+            cells() {
+              const first = new Date(this.year, this.month, 1).getDay();
+              const total = new Date(this.year, this.month + 1, 0).getDate();
+              const out = [];
+              for (let i = 0; i < first; i++) out.push({ empty: true, bookings: [] });
+              for (let d = 1; d <= total; d++) {
+                const iso = `${this.year}-${String(this.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                out.push({ empty: false, day: d, bookings: this.bookedMap[iso] || [] });
+              }
+              return out;
+            }
+          };
+        }
+      </script>
       <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-6"
-           x-data="taxiBookedCalendar({{ booked_calendar_json | safe }})">
+           x-data="taxiBookedCalendar(window.__TAXI_BOOKED_CALENDAR__)">
         <div class="flex items-center justify-between mb-4">
           <h2 class="font-serif text-xl font-bold text-charcoal">Booked Calendar</h2>
           <div class="flex items-center gap-2 text-xs">
@@ -176,29 +201,4 @@
     </div>
   </div>
 </div>
-
-<script>
-  function taxiBookedCalendar(bookedMap) {
-    const now = new Date();
-    return {
-      bookedMap: bookedMap || {},
-      year: now.getFullYear(),
-      month: now.getMonth(),
-      monthLabel() { return new Date(this.year, this.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); },
-      prevMonth() { if (this.month === 0) { this.month = 11; this.year--; } else { this.month--; } },
-      nextMonth() { if (this.month === 11) { this.month = 0; this.year++; } else { this.month++; } },
-      cells() {
-        const first = new Date(this.year, this.month, 1).getDay();
-        const total = new Date(this.year, this.month + 1, 0).getDate();
-        const out = [];
-        for (let i = 0; i < first; i++) out.push({ empty: true, bookings: [] });
-        for (let d = 1; d <= total; d++) {
-          const iso = `${this.year}-${String(this.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          out.push({ empty: false, day: d, bookings: this.bookedMap[iso] || [] });
-        }
-        return out;
-      }
-    };
-  }
-</script>
 {% endblock %}

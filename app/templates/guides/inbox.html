@@ -190,12 +190,56 @@
   </div>
 
   <!-- GUIDE BOOKED CALENDAR -->
+  <script>
+    window.__GUIDE_BOOKED_CALENDAR__ = {{ booked_calendar_json | safe }};
+    function guideBookedCalendar(bookedMap) {
+      const now = new Date();
+      return {
+        bookedMap: bookedMap || {},
+        year: now.getFullYear(),
+        month: now.getMonth(),
+        monthLabel() {
+          return new Date(this.year, this.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        },
+        prevMonth() {
+          if (this.month === 0) { this.month = 11; this.year--; } else { this.month--; }
+        },
+        nextMonth() {
+          if (this.month === 11) { this.month = 0; this.year++; } else { this.month++; }
+        },
+        calendarCells() {
+          const firstDay = new Date(this.year, this.month, 1).getDay();
+          const daysInMonth = new Date(this.year, this.month + 1, 0).getDate();
+          const cells = [];
+          for (let i = 0; i < firstDay; i++) cells.push({ empty: true, bookings: [] });
+          for (let d = 1; d <= daysInMonth; d++) {
+            const mm = String(this.month + 1).padStart(2, '0');
+            const dd = String(d).padStart(2, '0');
+            const iso = `${this.year}-${mm}-${dd}`;
+            cells.push({ empty: false, day: d, iso, bookings: this.bookedMap[iso] || [] });
+          }
+          return cells;
+        },
+        bookedCountInMonth() {
+          return this.calendarCells().filter(c => !c.empty && c.bookings.length > 0).length;
+        },
+        freeCountInMonth() {
+          return this.calendarCells().filter(c => !c.empty && c.bookings.length === 0).length;
+        }
+      };
+    }
+  </script>
+
   <div class="mt-8 bg-surface rounded-3xl border border-stone/60 shadow-card p-6"
-       x-data="guideBookedCalendar({{ booked_calendar_json | safe }})">
+       x-data="guideBookedCalendar(window.__GUIDE_BOOKED_CALENDAR__)">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
       <div>
-        <h2 class="font-serif text-2xl font-bold text-charcoal">Booked Calendar</h2>
-        <p class="text-xs text-charcoal/60">Accepted bookings automatically appear on your calendar.</p>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h2 class="font-serif text-2xl font-bold text-charcoal">Booked Calendar</h2>
+          <span class="px-2.5 py-0.5 rounded-full bg-pine/10 text-pine text-xs font-bold" x-text="bookedCountInMonth() + ' days booked'"></span>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold" x-text="freeCountInMonth() + ' days free'"></span>
+        </div>
+        <p class="text-xs text-charcoal/60 mt-1">Accepted bookings automatically appear on your calendar.</p>
       </div>
       <div class="flex items-center gap-2">
         <button type="button" @click="prevMonth()"
@@ -222,6 +266,7 @@
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold" x-text="cell.day"></span>
                 <span x-show="cell.bookings.length" class="text-[9px] uppercase font-bold bg-white/20 px-1.5 py-0.5 rounded-full">Booked</span>
+                <span x-show="!cell.bookings.length" class="text-[9px] uppercase font-semibold text-emerald-700">Free</span>
               </div>
               <template x-for="b in cell.bookings" :key="b.booking_id">
                 <div class="mt-1 text-[10px] leading-tight truncate bg-white/15 rounded px-1.5 py-0.5"
@@ -250,39 +295,6 @@
     </div>
     {% endif %}
   </div>
-
-  <script>
-    function guideBookedCalendar(bookedMap) {
-      const now = new Date();
-      return {
-        bookedMap: bookedMap || {},
-        year: now.getFullYear(),
-        month: now.getMonth(),
-        monthLabel() {
-          return new Date(this.year, this.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-        },
-        prevMonth() {
-          if (this.month === 0) { this.month = 11; this.year--; } else { this.month--; }
-        },
-        nextMonth() {
-          if (this.month === 11) { this.month = 0; this.year++; } else { this.month++; }
-        },
-        calendarCells() {
-          const firstDay = new Date(this.year, this.month, 1).getDay();
-          const daysInMonth = new Date(this.year, this.month + 1, 0).getDate();
-          const cells = [];
-          for (let i = 0; i < firstDay; i++) cells.push({ empty: true, bookings: [] });
-          for (let d = 1; d <= daysInMonth; d++) {
-            const mm = String(this.month + 1).padStart(2, '0');
-            const dd = String(d).padStart(2, '0');
-            const iso = `${this.year}-${mm}-${dd}`;
-            cells.push({ empty: false, day: d, iso, bookings: this.bookedMap[iso] || [] });
-          }
-          return cells;
-        }
-      };
-    }
-  </script>
 
   {% else %}
   <!-- TRAVELER CONVERSATIONS VIEW -->
