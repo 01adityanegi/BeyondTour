@@ -63,9 +63,24 @@ def detail(guide_id):
         gallery_images = []
 
     try:
-        booked_dates = json.loads(guide.availability_dates) if guide.availability_dates else []
+        booked_dates = set(json.loads(guide.availability_dates) if guide.availability_dates else [])
     except Exception:
-        booked_dates = []
+        booked_dates = set()
+
+    confirmed_guide_bookings = Booking.query.filter_by(
+        target_type='guide',
+        target_id=guide.id,
+        status='confirmed'
+    ).all()
+    for cb in confirmed_guide_bookings:
+        if cb.check_in:
+            end_d = cb.check_out if (cb.check_out and cb.check_out >= cb.check_in) else cb.check_in
+            cur_d = cb.check_in
+            while cur_d <= end_d:
+                booked_dates.add(cur_d.isoformat())
+                cur_d += timedelta(days=1)
+
+    booked_dates = sorted(booked_dates)
 
     # Get reviews for this guide
     reviews = Review.query.filter_by(target_type='guide', target_id=guide.id).order_by(Review.created_at.desc()).all()

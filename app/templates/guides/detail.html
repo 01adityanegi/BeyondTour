@@ -311,24 +311,14 @@
 
         <!-- Interactive Month Availability Calendar (Alpine.js) -->
         <div class="bg-surface rounded-card shadow-card p-6 border border-stone/50"
-             x-data="{
-               bookedDates: {{ booked_dates | tojson }},
-               selectedDay: null,
-               isBooked(day) {
-                 const pad = String(day).padStart(2, '0');
-                 return this.bookedDates.includes('2026-09-' + pad);
-               },
-               selectDay(day) {
-                 if (!this.isBooked(day)) {
-                   this.selectedDay = day;
-                   const pad = String(day).padStart(2, '0');
-                   $dispatch('select-date', '2026-09-' + pad);
-                 }
-               }
-             }">
+             x-data="publicGuideCalendar({{ booked_dates | tojson }})">
           <div class="flex items-center justify-between mb-4 pb-2 border-b border-stone/40">
             <h3 class="font-serif font-bold text-charcoal text-lg">Availability</h3>
-            <span class="text-xs font-semibold text-terracotta uppercase tracking-wider">September 2026</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" @click="prevMonth()" class="px-2 py-0.5 rounded-lg border border-stone/50 text-[11px] text-charcoal hover:bg-ivory cursor-pointer">&larr;</button>
+              <span class="text-xs font-semibold text-terracotta uppercase tracking-wider min-w-[115px] text-center" x-text="monthLabel()"></span>
+              <button type="button" @click="nextMonth()" class="px-2 py-0.5 rounded-lg border border-stone/50 text-[11px] text-charcoal hover:bg-ivory cursor-pointer">&rarr;</button>
+            </div>
           </div>
 
           <p class="text-xs text-charcoal/60 mb-4 font-light">
@@ -345,20 +335,24 @@
             <span class="text-charcoal/40 font-semibold py-1">Fr</span>
             <span class="text-charcoal/40 font-semibold py-1">Sa</span>
 
-            <!-- September 2026 starts on Tuesday (offset 2 empty cells) -->
-            <div class="py-2 text-stone/40 font-light">30</div>
-            <div class="py-2 text-stone/40 font-light">31</div>
-
-            {% for d in range(1, 31) %}
-            <button type="button"
-                    @click="selectDay({{ d }})"
-                    :class="isBooked({{ d }})
-                      ? 'bg-stone/30 text-stone cursor-not-allowed line-through'
-                      : (selectedDay === {{ d }} ? 'bg-terracotta text-white font-bold shadow-sm' : 'bg-ivory hover:bg-stone/50 text-charcoal font-medium')"
-                    class="py-2 rounded-lg text-xs transition-colors flex items-center justify-center">
-              {{ d }}
-            </button>
-            {% endfor %}
+            <template x-for="(cell, idx) in cells()" :key="idx">
+              <div>
+                <template x-if="cell.empty">
+                  <div class="py-2"></div>
+                </template>
+                <template x-if="!cell.empty">
+                  <button type="button"
+                          @click="selectDay(cell)"
+                          :disabled="cell.booked"
+                          :class="cell.booked
+                            ? 'bg-stone/30 text-charcoal/40 cursor-not-allowed line-through'
+                            : (selectedIso === cell.iso ? 'bg-terracotta text-white font-bold shadow-sm' : 'bg-ivory hover:bg-stone/50 text-charcoal font-medium cursor-pointer')"
+                          class="w-full py-2 rounded-lg text-xs transition-colors flex items-center justify-center"
+                          x-text="cell.day">
+                  </button>
+                </template>
+              </div>
+            </template>
           </div>
 
           <!-- Calendar Legend -->
@@ -378,12 +372,52 @@
           </div>
 
           <div class="mt-5">
-            <button @click="bookModalOpen = true"
-                    class="w-full py-2.5 rounded-full bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold transition-colors shadow-sm text-center">
+            <button type="button"
+                    @click="if (selectedIso) { startDate = selectedIso; endDate = selectedIso; } openModal({ id: {{ guide.id }}, name: {{ guide.name|tojson }}, rate: {{ guide.daily_rate or 2400 }}, district: {{ (guide.district or '')|tojson }} })"
+                    class="w-full py-2.5 rounded-full bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold transition-colors shadow-sm text-center cursor-pointer">
               Request Booking with Dates
             </button>
           </div>
         </div>
+
+        <script>
+          function publicGuideCalendar(bookedDates) {
+            const now = new Date();
+            return {
+              bookedDates: bookedDates || [],
+              year: now.getFullYear(),
+              month: now.getMonth(),
+              selectedIso: null,
+              monthLabel() {
+                return new Date(this.year, this.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+              },
+              prevMonth() {
+                if (this.month === 0) { this.month = 11; this.year--; } else { this.month--; }
+              },
+              nextMonth() {
+                if (this.month === 11) { this.month = 0; this.year++; } else { this.month++; }
+              },
+              cells() {
+                const firstDay = new Date(this.year, this.month, 1).getDay();
+                const daysInMonth = new Date(this.year, this.month + 1, 0).getDate();
+                const out = [];
+                for (let i = 0; i < firstDay; i++) out.push({ empty: true });
+                for (let d = 1; d <= daysInMonth; d++) {
+                  const iso = `${this.year}-${String(this.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                  out.push({ empty: false, day: d, iso, booked: this.bookedDates.includes(iso) });
+                }
+                return out;
+              },
+              selectDay(cell) {
+                if (!cell.booked) {
+                  this.selectedIso = cell.iso;
+                  this.startDate = cell.iso;
+                  this.endDate = cell.iso;
+                }
+              }
+            };
+          }
+        </script>
 
         <!-- In-App Contact Policy Card -->
         <div class="bg-surface rounded-card shadow-card p-6 border border-stone/50">
