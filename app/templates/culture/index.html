@@ -143,27 +143,27 @@
         </div>
 
         <!-- Filter Mode Switcher -->
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center bg-ivory p-1 rounded-xl border border-stone/60 text-xs font-semibold">
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div class="flex flex-wrap items-center bg-ivory p-1 rounded-xl border border-stone/60 text-xs font-semibold w-full sm:w-auto gap-1">
             <button type="button"
                     @click="mapFilterMode = 'all'"
                     :class="mapFilterMode === 'all' ? 'bg-terracotta text-white shadow-xs' : 'text-charcoal/70 hover:text-charcoal'"
-                    class="px-3 py-1.5 rounded-lg transition-all">
+                    class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all whitespace-nowrap">
               All Highlights (14)
             </button>
             <button type="button"
                     @click="mapFilterMode = 'festivals'"
                     :class="mapFilterMode === 'festivals' ? 'bg-terracotta text-white shadow-xs' : 'text-charcoal/70 hover:text-charcoal'"
-                    class="px-3 py-1.5 rounded-lg transition-all flex items-center gap-1">
+                    class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap">
               <i data-lucide="sparkles" class="w-3 h-3"></i>
-              <span>Festivals & Melas</span>
+              <span>Festivals &amp; Melas</span>
             </button>
             <button type="button"
                     @click="mapFilterMode = 'pilgrimage'"
                     :class="mapFilterMode === 'pilgrimage' ? 'bg-pine text-white shadow-xs' : 'text-charcoal/70 hover:text-charcoal'"
-                    class="px-3 py-1.5 rounded-lg transition-all flex items-center gap-1">
-              <i data-lucide="compass" class="w-3 h-3"></i>
-              <span>Raj Jat & Pilgrimages</span>
+                    class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap">
+              <i data-lucide="archive" class="w-3 h-3"></i>
+              <span>2026 Yatra (Archive)</span>
             </button>
           </div>
 
@@ -212,7 +212,7 @@
           </a>
           <a href="#nanda-raj-jat-section"
              class="px-3.5 py-1.5 rounded-xl bg-surface border border-stone/80 text-charcoal font-semibold text-xs hover:border-terracotta hover:text-terracotta transition-colors">
-            Raj Jat Details ↓
+            Completed Archive ↓
           </a>
           <a href="{{ url_for('culture.art') }}"
              class="px-3.5 py-1.5 rounded-xl bg-pine/10 border border-pine/30 text-pine font-semibold text-xs hover:bg-pine hover:text-white transition-colors">
@@ -262,7 +262,8 @@
                   @click="focusRajJatTrail()"
                   class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500 hover:text-charcoal font-semibold transition-all flex items-center gap-1.5">
             <i data-lucide="footprints" class="w-3.5 h-3.5"></i>
-            <span>Raj Jat Trail (280 km)</span>
+            <span class="hidden sm:inline">2026 Yatra Trail (Archive)</span>
+            <span class="sm:hidden">2026 Trail</span>
           </button>
 
           <!-- Reset View -->
@@ -276,10 +277,10 @@
         </div>
 
         <!-- Google Map Viewport Container -->
-        <div id="uttarakhand-google-map" class="w-full h-[520px] sm:h-[620px] z-10"></div>
+        <div id="uttarakhand-google-map" class="w-full h-[340px] sm:h-[520px] lg:h-[600px] z-10"></div>
 
-        <!-- Floating Interactive Map Legend (Bottom on desktop & mobile) -->
-        <div class="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-3 z-[400] p-2 sm:p-2.5 rounded-xl bg-charcoal/90 backdrop-blur-md border border-white/20 text-white shadow-xl text-[11px] flex flex-wrap items-center gap-3">
+        <!-- Interactive Map Legend (Below map on mobile, floating on desktop) -->
+        <div class="sm:absolute sm:bottom-3 sm:right-3 sm:left-auto z-[400] p-2.5 bg-charcoal/95 sm:bg-charcoal/90 sm:backdrop-blur-md border-t sm:border border-white/20 sm:rounded-xl text-white shadow-xl text-[11px] flex flex-wrap items-center gap-2.5 sm:gap-3">
           <div class="flex items-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-full bg-[#16302b] border border-[#6b8f71]"></span>
             <span class="text-white/90 font-medium">Garhwal Hub</span>
@@ -289,16 +290,16 @@
             <span class="text-white/90 font-medium">Kumaon Hub</span>
           </div>
           <div class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>
-            <span class="text-amber-200 font-semibold">Raj Jat Stops</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-300"></span>
+            <span class="text-amber-200 font-semibold">2026 Yatra (Ended)</span>
           </div>
           <div class="flex items-center gap-1.5">
             <span class="w-4 h-1 border-t-2 border-dashed border-amber-400"></span>
-            <span class="text-amber-300 font-medium">280-km Pilgrimage Trail</span>
+            <span class="text-amber-300 font-medium">Archived Trail</span>
           </div>
           <div class="flex items-center gap-1">
             <span class="text-amber-300 text-[10px]">▲</span>
-            <span class="text-white/80">Himalayan Peaks</span>
+            <span class="text-white/80">Peaks</span>
           </div>
         </div>
 
@@ -320,6 +321,592 @@
     </section>
 
     <!-- ============================================================
+    <!-- ============================================================
+         2. SECONDARY NAVIGATION & FILTER BAR (Festivals Directory)
+         All | Kumaon | Garhwal | Festivals | Fairs | Folk Culture | Seasonal Celebrations
+         ============================================================ -->
+    <nav id="festivals-directory-nav"
+         aria-label="Filter festivals and living culture"
+         class="sticky top-20 z-30 bg-surface/95 backdrop-blur-md rounded-2xl border border-stone/60 shadow-card p-4 sm:p-5 mb-10">
+
+      <!-- Row 1: Region Switcher + Category Filter Tabs -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        
+        <!-- Region Switcher (Alpine Instant Toggle + Session Storage Sync) -->
+        <div class="flex items-center gap-1.5 p-1 bg-ivory rounded-2xl border border-stone/60 self-start">
+          <button type="button"
+                  @click="setRegion('all')"
+                  :class="region === 'all' ? 'bg-pine text-white font-bold shadow-xs' : 'text-charcoal/70 hover:text-charcoal font-medium'"
+                  class="px-3 py-1.5 rounded-xl text-xs transition-colors">
+            All Regions
+          </button>
+          <button type="button"
+                  @click="setRegion('kumaon')"
+                  :class="region === 'kumaon' ? 'bg-terracotta text-white font-bold shadow-xs' : 'text-charcoal/70 hover:text-charcoal font-medium'"
+                  class="px-3 py-1.5 rounded-xl text-xs transition-colors">
+            Kumaon
+          </button>
+          <button type="button"
+                  @click="setRegion('garhwal')"
+                  :class="region === 'garhwal' ? 'bg-terracotta text-white font-bold shadow-xs' : 'text-charcoal/70 hover:text-charcoal font-medium'"
+                  class="px-3 py-1.5 rounded-xl text-xs transition-colors">
+            Garhwal
+          </button>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none" role="tablist">
+          <template x-for="tab in [
+            { id: 'all', label: 'All Celebrations' },
+            { id: 'festivals', label: 'Festivals' },
+            { id: 'fairs', label: 'Fairs & Melas' },
+            { id: 'folk_culture', label: 'Folk Culture' },
+            { id: 'seasonal', label: 'Seasonal' }
+          ]" :key="tab.id">
+            <button type="button"
+                    role="tab"
+                    :aria-selected="(activeTab === tab.id).toString()"
+                    @click="setTab(tab.id)"
+                    :class="activeTab === tab.id 
+                      ? 'bg-terracotta text-white font-bold shadow-md shadow-terracotta/20 border-terracotta' 
+                      : 'bg-ivory/80 text-charcoal/80 border-stone/60 hover:border-terracotta/50 hover:bg-stone/20 font-medium'"
+                    class="px-3.5 py-1.5 rounded-full border text-xs whitespace-nowrap transition-all duration-200 flex items-center gap-1.5 focus:outline-none">
+              <span x-text="tab.label"></span>
+            </button>
+          </template>
+
+          <button type="button"
+                  @click="openCalendarModal()"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-ivory border border-stone/70 text-xs font-semibold text-terracotta hover:bg-terracotta hover:text-white hover:border-terracotta transition-colors shadow-2xs whitespace-nowrap">
+            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+            <span>Calendar</span>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Row 2: Secondary Filter Controls (Search + Month + Category + Happening Soon + Season + Reset) -->
+      <div class="mt-4 pt-4 border-t border-stone/30 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+        
+        <!-- Search Input -->
+        <div class="relative flex-1 max-w-md">
+          <label for="culture-search" class="sr-only">Search celebrations, rituals, or places</label>
+          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-charcoal/40">
+            <i data-lucide="search" class="w-4 h-4"></i>
+          </div>
+          <input type="search"
+                 id="culture-search"
+                 x-model.debounce.250ms="searchQuery"
+                 placeholder="Search by festival, ritual, deity, or valley..."
+                 class="w-full bg-ivory/70 border border-stone/70 rounded-xl pl-10 pr-8 py-2 text-xs text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta focus:ring-1 focus:ring-terracotta transition-colors">
+          <button type="button"
+                  x-show="searchQuery"
+                  @click="searchQuery = ''"
+                  class="absolute inset-y-0 right-0 pr-3 flex items-center text-charcoal/40 hover:text-charcoal text-xs">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Dropdowns & Toggles Strip -->
+        <div class="flex flex-wrap items-center gap-2">
+          
+          <!-- Happening Soon Toggle -->
+          <button type="button"
+                  @click="happeningSoon = !happeningSoon"
+                  :class="happeningSoon ? 'bg-amber-600 text-white font-bold shadow-xs' : 'bg-ivory/70 border border-stone/70 text-charcoal/70 hover:text-charcoal font-medium'"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer">
+            <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+            <span>Happening Soon</span>
+          </button>
+
+          <!-- Month Dropdown -->
+          <div class="relative">
+            <select x-model="selectedMonth"
+                    class="appearance-none bg-ivory/70 border border-stone/70 rounded-xl px-3 py-1.5 pr-7 text-xs font-medium text-charcoal focus:outline-none focus:border-terracotta cursor-pointer">
+              <option value="all">All Months</option>
+              <option value="january">January</option>
+              <option value="february">February</option>
+              <option value="march">March</option>
+              <option value="april">April</option>
+              <option value="may">May</option>
+              <option value="june">June</option>
+              <option value="july">July</option>
+              <option value="august">August</option>
+              <option value="september">September</option>
+              <option value="october">October</option>
+              <option value="november">November</option>
+              <option value="december">December</option>
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1.5 text-charcoal/40">
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+            </div>
+          </div>
+
+          <!-- Category Dropdown -->
+          <div class="relative">
+            <select x-model="selectedCategory"
+                    class="appearance-none bg-ivory/70 border border-stone/70 rounded-xl px-3 py-1.5 pr-7 text-xs font-medium text-charcoal focus:outline-none focus:border-terracotta cursor-pointer">
+              <option value="all">All Categories</option>
+              <option value="religious">Religious</option>
+              <option value="cultural">Cultural</option>
+              <option value="harvest">Harvest</option>
+              <option value="fair">Fairs & Melas</option>
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1.5 text-charcoal/40">
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+            </div>
+          </div>
+
+          <!-- Season Dropdown -->
+          <div class="relative">
+            <select x-model="selectedSeason"
+                    class="appearance-none bg-ivory/70 border border-stone/70 rounded-xl px-3 py-1.5 pr-7 text-xs font-medium text-charcoal focus:outline-none focus:border-terracotta cursor-pointer">
+              <option value="all">All Seasons</option>
+              <option value="spring">Spring (Mar – Apr)</option>
+              <option value="summer">Summer (May – Jun)</option>
+              <option value="monsoon">Monsoon (Jul – Aug)</option>
+              <option value="autumn">Autumn (Sep – Nov)</option>
+              <option value="winter">Winter (Dec – Feb)</option>
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1.5 text-charcoal/40">
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+            </div>
+          </div>
+
+          <!-- Reset Button -->
+          <button type="button"
+                  x-show="region !== 'all' || activeTab !== 'all' || selectedMonth !== 'all' || selectedCategory !== 'all' || happeningSoon || selectedSeason !== 'all' || selectedMapPin !== null || searchQuery !== ''"
+                  @click="clearAllFilters()"
+                  class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-terracotta hover:bg-terracotta/10 border border-terracotta/30 transition-colors">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reset</span>
+          </button>
+        </div>
+
+      </div>
+
+    </nav>
+
+    <!-- Filter Counter & Context Strip -->
+    <div class="flex items-center justify-between mb-6 px-1 text-xs text-charcoal/70">
+      <div>
+        Showing <span class="font-bold text-charcoal" x-text="filteredFestivals.length"></span> of <span x-text="festivals.length"></span> documented celebrations
+        <span x-show="activeTab !== 'all'" class="text-charcoal/50">· filtered by <strong class="capitalize" x-text="activeTab.replace('_', ' ')"></strong></span>
+        <span x-show="selectedSeason !== 'all'" class="text-charcoal/50">· in <strong class="capitalize" x-text="selectedSeason"></strong></span>
+        <span x-show="selectedMapPin" class="text-charcoal/50">· around <strong class="text-terracotta" x-text="activePinObject ? activePinObject.name : ''"></strong></span>
+      </div>
+
+      <div class="hidden sm:flex items-center gap-3 text-[11px] text-charcoal/50">
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-pine"></span> Verified Cultural Records</span>
+      </div>
+    </div>
+
+    <!-- Empty State Message -->
+    <div x-show="filteredFestivals.length === 0"
+         class="p-12 text-center bg-surface rounded-3xl border border-stone/50 my-10 space-y-4">
+      <div class="w-12 h-12 rounded-full bg-terracotta/10 text-terracotta flex items-center justify-center mx-auto">
+        <i data-lucide="search-x" class="w-6 h-6"></i>
+      </div>
+      <h3 class="font-serif text-xl font-bold text-charcoal">No celebrations match your current filters</h3>
+      <p class="text-xs text-charcoal/65 max-w-md mx-auto font-light">
+        Try broadening your search term, switching the season selector, or clearing the map pin.
+      </p>
+      <button type="button"
+              @click="clearAllFilters()"
+              class="px-5 py-2.5 rounded-full bg-terracotta text-white text-xs font-bold hover:bg-terracotta-hover transition-colors">
+        Reset All Filters
+      </button>
+    </div>
+
+    <!-- ============================================================
+         3. NEW & UPCOMING FESTIVALS & CULTURAL EVENTS (2026–2027)
+         ============================================================ -->
+    <section id="festivals-grid" aria-label="Upcoming Festivals and Cultural Events" class="mb-20">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-terracotta/10 border border-terracotta/25 text-terracotta text-[11px] font-bold uppercase tracking-wider mb-2">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>New &amp; Upcoming · Dec 2026 – 2027</span>
+          </div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal tracking-tight">
+            Upcoming Festivals &amp; Cultural Events
+          </h2>
+          <p class="text-xs sm:text-sm text-charcoal/65 mt-1 font-light">
+            Freshly added winter, spring, and monsoon celebrations across Garhwal and Kumaon.
+          </p>
+        </div>
+
+        <a x-show="previousFestivals.length > 0"
+           href="#previous-events-section"
+           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface border border-stone/70 text-xs font-semibold text-charcoal/80 hover:text-terracotta hover:border-terracotta/50 transition-colors self-start sm:self-auto">
+          <i data-lucide="history" class="w-3.5 h-3.5 text-charcoal/60"></i>
+          <span>Completed Events (<span x-text="previousFestivals.length + 1"></span>)</span>
+          <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+        </a>
+      </div>
+
+      <div x-show="filteredFestivals.length > 0 && upcomingFestivals.length === 0"
+           class="p-8 text-center bg-surface rounded-2xl border border-stone/50 mb-8">
+        <p class="text-sm text-charcoal/75 font-medium">
+          No upcoming events match your current filters — see <a href="#previous-events-section" class="text-terracotta font-bold underline">Completed Events &amp; Calendar (<span x-text="previousFestivals.length + 1"></span>)</a> below.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        
+        <template x-for="fest in upcomingFestivals" :key="'up-' + fest.id">
+          <article class="bg-surface rounded-3xl border border-stone/60 shadow-card overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1.5 hover:shadow-card-hover group">
+            
+            <div class="relative aspect-video w-full overflow-hidden bg-stone/20 block cursor-pointer group/img"
+                 @click="openModal(fest)">
+              <img :src="fest.image"
+                   :alt="fest.title + ' in ' + fest.location"
+                   class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                   loading="lazy">
+              
+              <div class="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-transparent to-black/30 pointer-events-none"></div>
+
+              <div class="absolute top-3.5 left-3.5 z-10 flex flex-wrap items-center gap-1.5">
+                <span x-show="fest.is_new"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 text-charcoal text-[10px] font-extrabold uppercase tracking-wider shadow-sm">
+                  <i data-lucide="sparkles" class="w-3 h-3"></i>
+                  <span>New</span>
+                </span>
+                <span x-show="fest.is_happening_soon"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/95 text-white text-[10px] font-bold uppercase tracking-wider shadow-sm">
+                  <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                  <span>Upcoming Soon</span>
+                </span>
+                <span x-show="!fest.is_new && !fest.is_happening_soon"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-pine/90 text-ivory text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm">
+                  <i data-lucide="shield-check" class="w-3 h-3 text-emerald-300"></i>
+                  <span>Verified Cultural Info</span>
+                </span>
+              </div>
+
+              <div class="absolute top-3.5 right-3.5 z-10">
+                <span class="inline-block px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider shadow-sm"
+                      :class="fest.region === 'garhwal' ? 'bg-amber-600 text-white' : 'bg-terracotta text-white'"
+                      x-text="fest.region_name"></span>
+              </div>
+
+              <div class="absolute inset-x-0 bottom-0 p-3.5 text-white flex items-center justify-between text-xs font-medium">
+                <div class="flex items-center gap-1.5 truncate">
+                  <i data-lucide="map-pin" class="w-3.5 h-3.5 text-terracotta flex-shrink-0"></i>
+                  <span class="truncate" x-text="fest.location"></span>
+                </div>
+                <div class="flex items-center gap-1 text-[11px] text-white/90 flex-shrink-0">
+                  <i data-lucide="calendar" class="w-3 h-3 text-terracotta"></i>
+                  <span x-text="fest.season_name.split('/')[0]"></span>
+                </div>
+              </div>
+
+              <div class="absolute bottom-1 right-2 z-10 pointer-events-none">
+                <span class="text-[8px] text-white/50 tracking-tight" x-text="'Photo: ' + fest.image_attribution.split('/')[0]"></span>
+              </div>
+            </div>
+
+            <div class="p-6 flex flex-col flex-1">
+              
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-terracotta"
+                      x-text="fest.category"></span>
+                <span class="text-[11px] font-medium text-charcoal/50"
+                      x-text="fest.date_display"></span>
+              </div>
+
+              <h3 class="font-serif text-2xl font-bold text-charcoal group-hover:text-terracotta transition-colors mb-1 leading-snug cursor-pointer"
+                  @click="openModal(fest)"
+                  x-text="fest.title"></h3>
+
+              <p class="text-xs text-charcoal/60 font-medium italic mb-3"
+                 x-text="fest.subtitle"></p>
+
+              <div class="mb-4 p-2.5 rounded-xl bg-ivory border border-stone/50 flex items-start gap-2 text-[11px] text-charcoal/70">
+                <i data-lucide="info" class="w-3.5 h-3.5 text-terracotta flex-shrink-0 mt-0.5"></i>
+                <span class="leading-tight font-light" x-text="fest.date_note"></span>
+              </div>
+
+              <p class="text-xs sm:text-sm text-charcoal/80 leading-relaxed font-light mb-5 flex-1"
+                 x-text="fest.short_story"></p>
+
+              <div class="pt-3 border-t border-stone/30 mb-5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-charcoal/50 block mb-2">
+                  What Tourists Experience
+                </span>
+                <div class="flex flex-wrap gap-1.5">
+                  <template x-for="exp in fest.visitor_experience.slice(0, 3)" :key="exp">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-[11px] font-medium text-charcoal/80">
+                      <span class="w-1 h-1 rounded-full bg-terracotta"></span>
+                      <span x-text="exp"></span>
+                    </span>
+                  </template>
+                  <span x-show="fest.visitor_experience.length > 3"
+                        class="text-[10px] text-charcoal/50 self-center pl-1 italic">
+                    + <span x-text="fest.visitor_experience.length - 3"></span> more
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 pt-2 mt-auto">
+                <a :href="'/culture/festivals/' + fest.slug"
+                   class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold shadow-sm transition-all duration-300 group/btn">
+                  <span>Explore Festival</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4 transition-transform duration-300 group-hover/btn:translate-x-1"></i>
+                </a>
+
+                <button type="button"
+                        @click="openModal(fest)"
+                        title="Quick View Details"
+                        class="p-2.5 rounded-xl bg-ivory border border-stone/70 text-charcoal hover:text-terracotta hover:border-terracotta transition-colors flex items-center justify-center">
+                  <i data-lucide="eye" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+            </div>
+
+          </article>
+        </template>
+
+      </div>
+    </section>
+
+    <!-- ============================================================
+         3B. COMPLETED EVENTS & CALENDAR (2026 ARCHIVE SECTION)
+         ============================================================ -->
+    <section id="previous-events-section"
+             aria-label="Completed Events and Past Celebrations"
+             class="mb-16 pt-10 border-t border-stone/50">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-stone/30 border border-stone/50 text-charcoal/75 text-[11px] font-bold uppercase tracking-wider mb-2">
+            <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-pine"></i>
+            <span>Completed Events · 2026 Archive</span>
+          </div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal tracking-tight">
+            Completed Events &amp; Festival Calendar
+          </h2>
+          <p class="text-xs sm:text-sm text-charcoal/65 mt-1 font-light">
+            Concluded 2026 festivals, melas, and the Shri Nanda Devi Raj Jat Yatra with exact dates and interactive archive calendar.
+          </p>
+        </div>
+
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-stone/60 text-xs font-semibold text-charcoal/70 self-start sm:self-auto">
+          <i data-lucide="archive" class="w-3.5 h-3.5 text-terracotta"></i>
+          <span><span x-text="previousFestivals.length + 1"></span> Completed Events</span>
+        </span>
+      </div>
+
+      <!-- Interactive Completed Events Calendar (2026) -->
+      <script>
+        function completedEventsCalendar() {
+          const events = [
+            { date: '2026-01-14', title: 'Uttarayani Mela (Day 1)', location: 'Bageshwar', status: 'Completed' },
+            { date: '2026-01-15', title: 'Uttarayani Mela (Makar Sankranti)', location: 'Bageshwar', status: 'Completed' },
+            { date: '2026-04-13', title: 'Bikhauti / Baisakhi Mela', location: 'Syalde, Almora', status: 'Completed' },
+            { date: '2026-04-14', title: 'Bikhauti Fair (Day 2)', location: 'Dwarahat, Almora', status: 'Completed' },
+            { date: '2026-07-16', title: 'Harela Harvest Festival', location: 'Kumaon & Garhwal', status: 'Completed' },
+            { date: '2026-08-28', title: 'Bagwal Stone-Pelting Fair', location: 'Devidhura, Champawat', status: 'Completed' },
+            { date: '2026-11-14', title: 'Jauljibi Trade Fair (Opening)', location: 'Jauljibi, Pithoragarh', status: 'Completed' },
+            { date: '2026-11-15', title: 'Jauljibi Mela', location: 'Jauljibi, Pithoragarh', status: 'Completed' },
+            { date: '2026-11-24', title: 'Jauljibi Mela (Closing)', location: 'Jauljibi, Pithoragarh', status: 'Completed' }
+          ];
+          for (let d = 5; d <= 23; d++) {
+            const iso = `2026-09-${String(d).padStart(2, '0')}`;
+            events.push({
+              date: iso,
+              title: d === 19 ? 'Nanda Devi Raj Jat (Homkund Culmination)' : `Shri Nanda Devi Raj Jat Yatra (Day ${d - 4})`,
+              location: d === 19 ? 'Homkund (4,061m)' : 'Chamoli · 18-Stage Trail',
+              status: 'Completed'
+            });
+          }
+          const byDate = {};
+          events.forEach(ev => {
+            if (!byDate[ev.date]) byDate[ev.date] = [];
+            byDate[ev.date].push(ev);
+          });
+          return {
+            year: 2026,
+            month: 8, // September 2026 (where Raj Jat Yatra concluded)
+            byDate,
+            selectedIso: '2026-09-19',
+            quickMonths: [
+              { label: 'Jan', m: 0 },
+              { label: 'Apr', m: 3 },
+              { label: 'Jul', m: 6 },
+              { label: 'Aug', m: 7 },
+              { label: 'Sep', m: 8 },
+              { label: 'Nov', m: 10 }
+            ],
+            monthLabel() {
+              return new Date(this.year, this.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            },
+            prevMonth() { if (this.month > 0) this.month--; },
+            nextMonth() { if (this.month < 11) this.month++; },
+            cells() {
+              const first = new Date(this.year, this.month, 1).getDay();
+              const total = new Date(this.year, this.month + 1, 0).getDate();
+              const out = [];
+              for (let i = 0; i < first; i++) out.push({ empty: true, events: [] });
+              for (let d = 1; d <= total; d++) {
+                const iso = `${this.year}-${String(this.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                out.push({ empty: false, day: d, iso, events: this.byDate[iso] || [] });
+              }
+              return out;
+            },
+            selectedEvents() {
+              return this.byDate[this.selectedIso] || [];
+            }
+          };
+        }
+      </script>
+
+      <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-4 sm:p-6 mb-10"
+           x-data="completedEventsCalendar()">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="font-serif text-lg sm:text-xl font-bold text-charcoal">2026 Completed Events Calendar</h3>
+            <p class="text-xs text-charcoal/60">Tap any highlighted date to see the completed festival or pilgrimage stage.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <template x-for="qm in quickMonths" :key="qm.m">
+              <button type="button" @click="month = qm.m"
+                      :class="month === qm.m ? 'bg-pine text-white font-bold' : 'bg-ivory text-charcoal/70 hover:text-charcoal border border-stone/50'"
+                      class="px-2.5 py-1 rounded-lg text-[11px] transition-colors cursor-pointer"
+                      x-text="qm.label"></button>
+            </template>
+            <div class="flex items-center gap-1 ml-auto sm:ml-2">
+              <button type="button" @click="prevMonth()" class="px-2.5 py-1 rounded-lg border border-stone/60 text-xs cursor-pointer">&larr;</button>
+              <span class="text-xs font-bold text-terracotta min-w-[115px] text-center" x-text="monthLabel()"></span>
+              <button type="button" @click="nextMonth()" class="px-2.5 py-1 rounded-lg border border-stone/60 text-xs cursor-pointer">&rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-[11px] font-bold text-charcoal/50 uppercase mb-1.5">
+          <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+          <template x-for="(cell, idx) in cells()" :key="idx">
+            <div>
+              <template x-if="cell.empty"><div class="h-11 sm:h-14"></div></template>
+              <template x-if="!cell.empty">
+                <button type="button"
+                        @click="selectedIso = cell.iso"
+                        :class="selectedIso === cell.iso
+                          ? 'bg-terracotta text-white border-terracotta shadow-sm'
+                          : (cell.events.length ? 'bg-pine/15 text-pine border-pine/40 font-bold hover:bg-pine/25' : 'bg-ivory/60 text-charcoal/70 border-stone/40 hover:bg-ivory')"
+                        class="w-full h-11 sm:h-14 rounded-xl border p-1 flex flex-col items-center justify-center transition-colors cursor-pointer">
+                  <span class="text-xs font-bold leading-none" x-text="cell.day"></span>
+                  <span x-show="cell.events.length" class="mt-1 w-1.5 h-1.5 rounded-full"
+                        :class="selectedIso === cell.iso ? 'bg-white' : 'bg-terracotta'"></span>
+                </button>
+              </template>
+            </div>
+          </template>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-stone/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div>
+            <span class="font-bold text-charcoal" x-text="selectedIso"></span>
+            <template x-if="selectedEvents().length > 0">
+              <div class="mt-1 space-y-1">
+                <template x-for="ev in selectedEvents()" :key="ev.title">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Completed</span>
+                    <strong class="text-charcoal" x-text="ev.title"></strong>
+                    <span class="text-charcoal/60" x-text="'· ' + ev.location"></span>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <template x-if="selectedEvents().length === 0">
+              <span class="text-charcoal/55 ml-2">No archived event recorded on this date.</span>
+            </template>
+          </div>
+          <a href="#nanda-raj-jat-section" class="text-xs font-bold text-terracotta hover:underline self-start sm:self-center">
+            View 2026 Raj Jat Archive ↓
+          </a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <template x-for="fest in previousFestivals" :key="'prev-' + fest.id">
+          <article class="bg-surface/90 rounded-3xl border border-stone/60 shadow-card overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover group">
+            
+            <div class="relative aspect-video w-full overflow-hidden bg-stone/20 block cursor-pointer group/img"
+                 @click="openModal(fest)">
+              <img :src="fest.image"
+                   :alt="fest.title + ' in ' + fest.location"
+                   class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 opacity-95"
+                   loading="lazy">
+              
+              <div class="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-transparent to-black/30 pointer-events-none"></div>
+
+              <div class="absolute top-3.5 left-3.5 z-10">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-charcoal/85 text-ivory text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm">
+                  <i data-lucide="check-circle-2" class="w-3 h-3 text-stone"></i>
+                  <span>Completed · 2026</span>
+                </span>
+              </div>
+
+              <div class="absolute top-3.5 right-3.5 z-10">
+                <span class="inline-block px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider shadow-sm"
+                      :class="fest.region === 'garhwal' ? 'bg-amber-600 text-white' : 'bg-terracotta text-white'"
+                      x-text="fest.region_name"></span>
+              </div>
+
+              <div class="absolute inset-x-0 bottom-0 p-3.5 text-white flex items-center justify-between text-xs font-medium">
+                <div class="flex items-center gap-1.5 truncate">
+                  <i data-lucide="map-pin" class="w-3.5 h-3.5 text-terracotta flex-shrink-0"></i>
+                  <span class="truncate" x-text="fest.location"></span>
+                </div>
+                <div class="flex items-center gap-1 text-[11px] text-white/90 flex-shrink-0">
+                  <i data-lucide="calendar" class="w-3 h-3 text-terracotta"></i>
+                  <span x-text="fest.season_name.split('/')[0]"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-6 flex flex-col flex-1">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-charcoal/65"
+                      x-text="fest.category"></span>
+                <span class="text-[11px] font-medium text-charcoal/50"
+                      x-text="fest.date_display"></span>
+              </div>
+
+              <h3 class="font-serif text-xl sm:text-2xl font-bold text-charcoal group-hover:text-terracotta transition-colors mb-1 leading-snug cursor-pointer"
+                  @click="openModal(fest)"
+                  x-text="fest.title"></h3>
+
+              <p class="text-xs text-charcoal/60 font-medium italic mb-3"
+                 x-text="fest.subtitle"></p>
+
+              <p class="text-xs sm:text-sm text-charcoal/75 leading-relaxed font-light mb-5 flex-1"
+                 x-text="fest.short_story"></p>
+
+              <div class="flex items-center gap-2 pt-2 mt-auto">
+                <a :href="'/culture/festivals/' + fest.slug"
+                   class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-charcoal hover:bg-terracotta text-white text-xs font-bold shadow-sm transition-all duration-300 group/btn">
+                  <span>View Cultural Guide</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4 transition-transform duration-300 group-hover/btn:translate-x-1"></i>
+                </a>
+
+                <button type="button"
+                        @click="openModal(fest)"
+                        title="Quick View Details"
+                        class="p-2.5 rounded-xl bg-ivory border border-stone/70 text-charcoal hover:text-terracotta hover:border-terracotta transition-colors flex items-center justify-center">
+                  <i data-lucide="eye" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+          </article>
+        </template>
+      </div>
+    </section>
+
          SHRI NANDA DEVI RAJ JAT YATRA: THE HIMALAYAN MAHAKUMBH
          "in culture add festivals , mele, or events ... and in add the nanada raj jaat yatra with updats where yatra reach , the last loaction and story"
          ============================================================ -->
@@ -681,459 +1268,6 @@
 
     </section>
 
-    <!-- ============================================================
-         2. SECONDARY NAVIGATION & FILTER BAR (Festivals Directory)
-         All | Kumaon | Garhwal | Festivals | Fairs | Folk Culture | Seasonal Celebrations
-         ============================================================ -->
-    <nav id="festivals-directory-nav"
-         aria-label="Filter festivals and living culture"
-         class="sticky top-20 z-30 bg-surface/95 backdrop-blur-md rounded-2xl border border-stone/60 shadow-card p-4 sm:p-5 mb-10">
-
-      <!-- Row 1: Region Switcher + Category Filter Tabs -->
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        
-        <!-- Region Switcher (Alpine Instant Toggle + Session Storage Sync) -->
-        <div class="flex items-center gap-1.5 p-1 bg-ivory rounded-2xl border border-stone/60 self-start">
-          <button type="button"
-                  @click="setRegion('all')"
-                  :class="region === 'all' ? 'bg-pine text-white font-bold shadow-xs' : 'text-charcoal/70 hover:text-charcoal font-medium'"
-                  class="px-3 py-1.5 rounded-xl text-xs transition-colors">
-            All Regions
-          </button>
-          <button type="button"
-                  @click="setRegion('kumaon')"
-                  :class="region === 'kumaon' ? 'bg-terracotta text-white font-bold shadow-xs' : 'text-charcoal/70 hover:text-charcoal font-medium'"
-                  class="px-3 py-1.5 rounded-xl text-xs transition-colors">
-            Kumaon
-          </button>
-          <button type="button"
-                  @click="setRegion('garhwal')"
-                  :class="region === 'garhwal' ? 'bg-terracotta text-white font-bold shadow-xs' : 'text-charcoal/70 hover:text-charcoal font-medium'"
-                  class="px-3 py-1.5 rounded-xl text-xs transition-colors">
-            Garhwal
-          </button>
-        </div>
-
-        <!-- Filter Tabs -->
-        <div class="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none" role="tablist">
-          <template x-for="tab in [
-            { id: 'all', label: 'All Celebrations' },
-            { id: 'festivals', label: 'Festivals' },
-            { id: 'fairs', label: 'Fairs & Melas' },
-            { id: 'folk_culture', label: 'Folk Culture' },
-            { id: 'seasonal', label: 'Seasonal' }
-          ]" :key="tab.id">
-            <button type="button"
-                    role="tab"
-                    :aria-selected="(activeTab === tab.id).toString()"
-                    @click="setTab(tab.id)"
-                    :class="activeTab === tab.id 
-                      ? 'bg-terracotta text-white font-bold shadow-md shadow-terracotta/20 border-terracotta' 
-                      : 'bg-ivory/80 text-charcoal/80 border-stone/60 hover:border-terracotta/50 hover:bg-stone/20 font-medium'"
-                    class="px-3.5 py-1.5 rounded-full border text-xs whitespace-nowrap transition-all duration-200 flex items-center gap-1.5 focus:outline-none">
-              <span x-text="tab.label"></span>
-            </button>
-          </template>
-
-          <button type="button"
-                  @click="openCalendarModal()"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-ivory border border-stone/70 text-xs font-semibold text-terracotta hover:bg-terracotta hover:text-white hover:border-terracotta transition-colors shadow-2xs whitespace-nowrap">
-            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
-            <span>Calendar</span>
-          </button>
-        </div>
-
-      </div>
-
-      <!-- Row 2: Secondary Filter Controls (Search + Month + Category + Happening Soon + Season + Reset) -->
-      <div class="mt-4 pt-4 border-t border-stone/30 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
-        
-        <!-- Search Input -->
-        <div class="relative flex-1 max-w-md">
-          <label for="culture-search" class="sr-only">Search celebrations, rituals, or places</label>
-          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-charcoal/40">
-            <i data-lucide="search" class="w-4 h-4"></i>
-          </div>
-          <input type="search"
-                 id="culture-search"
-                 x-model.debounce.250ms="searchQuery"
-                 placeholder="Search by festival, ritual, deity, or valley..."
-                 class="w-full bg-ivory/70 border border-stone/70 rounded-xl pl-10 pr-8 py-2 text-xs text-charcoal placeholder-charcoal/40 focus:outline-none focus:border-terracotta focus:ring-1 focus:ring-terracotta transition-colors">
-          <button type="button"
-                  x-show="searchQuery"
-                  @click="searchQuery = ''"
-                  class="absolute inset-y-0 right-0 pr-3 flex items-center text-charcoal/40 hover:text-charcoal text-xs">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-          </button>
-        </div>
-
-        <!-- Dropdowns & Toggles Strip -->
-        <div class="flex flex-wrap items-center gap-2">
-          
-          <!-- Happening Soon Toggle -->
-          <button type="button"
-                  @click="happeningSoon = !happeningSoon"
-                  :class="happeningSoon ? 'bg-amber-600 text-white font-bold shadow-xs' : 'bg-ivory/70 border border-stone/70 text-charcoal/70 hover:text-charcoal font-medium'"
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer">
-            <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
-            <span>Happening Soon</span>
-          </button>
-
-          <!-- Month Dropdown -->
-          <div class="relative">
-            <select x-model="selectedMonth"
-                    class="appearance-none bg-ivory/70 border border-stone/70 rounded-xl px-3 py-1.5 pr-7 text-xs font-medium text-charcoal focus:outline-none focus:border-terracotta cursor-pointer">
-              <option value="all">All Months</option>
-              <option value="january">January</option>
-              <option value="february">February</option>
-              <option value="march">March</option>
-              <option value="april">April</option>
-              <option value="may">May</option>
-              <option value="june">June</option>
-              <option value="july">July</option>
-              <option value="august">August</option>
-              <option value="september">September</option>
-              <option value="october">October</option>
-              <option value="november">November</option>
-              <option value="december">December</option>
-            </select>
-            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1.5 text-charcoal/40">
-              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-            </div>
-          </div>
-
-          <!-- Category Dropdown -->
-          <div class="relative">
-            <select x-model="selectedCategory"
-                    class="appearance-none bg-ivory/70 border border-stone/70 rounded-xl px-3 py-1.5 pr-7 text-xs font-medium text-charcoal focus:outline-none focus:border-terracotta cursor-pointer">
-              <option value="all">All Categories</option>
-              <option value="religious">Religious</option>
-              <option value="cultural">Cultural</option>
-              <option value="harvest">Harvest</option>
-              <option value="fair">Fairs & Melas</option>
-            </select>
-            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1.5 text-charcoal/40">
-              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-            </div>
-          </div>
-
-          <!-- Season Dropdown -->
-          <div class="relative">
-            <select x-model="selectedSeason"
-                    class="appearance-none bg-ivory/70 border border-stone/70 rounded-xl px-3 py-1.5 pr-7 text-xs font-medium text-charcoal focus:outline-none focus:border-terracotta cursor-pointer">
-              <option value="all">All Seasons</option>
-              <option value="spring">Spring (Mar – Apr)</option>
-              <option value="summer">Summer (May – Jun)</option>
-              <option value="monsoon">Monsoon (Jul – Aug)</option>
-              <option value="autumn">Autumn (Sep – Nov)</option>
-              <option value="winter">Winter (Dec – Feb)</option>
-            </select>
-            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1.5 text-charcoal/40">
-              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-            </div>
-          </div>
-
-          <!-- Reset Button -->
-          <button type="button"
-                  x-show="region !== 'all' || activeTab !== 'all' || selectedMonth !== 'all' || selectedCategory !== 'all' || happeningSoon || selectedSeason !== 'all' || selectedMapPin !== null || searchQuery !== ''"
-                  @click="clearAllFilters()"
-                  class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-terracotta hover:bg-terracotta/10 border border-terracotta/30 transition-colors">
-            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-            <span>Reset</span>
-          </button>
-        </div>
-
-      </div>
-
-    </nav>
-
-    <!-- Filter Counter & Context Strip -->
-    <div class="flex items-center justify-between mb-6 px-1 text-xs text-charcoal/70">
-      <div>
-        Showing <span class="font-bold text-charcoal" x-text="filteredFestivals.length"></span> of <span x-text="festivals.length"></span> documented celebrations
-        <span x-show="activeTab !== 'all'" class="text-charcoal/50">· filtered by <strong class="capitalize" x-text="activeTab.replace('_', ' ')"></strong></span>
-        <span x-show="selectedSeason !== 'all'" class="text-charcoal/50">· in <strong class="capitalize" x-text="selectedSeason"></strong></span>
-        <span x-show="selectedMapPin" class="text-charcoal/50">· around <strong class="text-terracotta" x-text="activePinObject ? activePinObject.name : ''"></strong></span>
-      </div>
-
-      <div class="hidden sm:flex items-center gap-3 text-[11px] text-charcoal/50">
-        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-pine"></span> Verified Cultural Records</span>
-      </div>
-    </div>
-
-    <!-- Empty State Message -->
-    <div x-show="filteredFestivals.length === 0"
-         class="p-12 text-center bg-surface rounded-3xl border border-stone/50 my-10 space-y-4">
-      <div class="w-12 h-12 rounded-full bg-terracotta/10 text-terracotta flex items-center justify-center mx-auto">
-        <i data-lucide="search-x" class="w-6 h-6"></i>
-      </div>
-      <h3 class="font-serif text-xl font-bold text-charcoal">No celebrations match your current filters</h3>
-      <p class="text-xs text-charcoal/65 max-w-md mx-auto font-light">
-        Try broadening your search term, switching the season selector, or clearing the map pin.
-      </p>
-      <button type="button"
-              @click="clearAllFilters()"
-              class="px-5 py-2.5 rounded-full bg-terracotta text-white text-xs font-bold hover:bg-terracotta-hover transition-colors">
-        Reset All Filters
-      </button>
-    </div>
-
-    <!-- ============================================================
-         3. NEW & UPCOMING FESTIVALS & CULTURAL EVENTS (2026–2027)
-         ============================================================ -->
-    <section id="festivals-grid" aria-label="Upcoming Festivals and Cultural Events" class="mb-20">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-        <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-terracotta/10 border border-terracotta/25 text-terracotta text-[11px] font-bold uppercase tracking-wider mb-2">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            <span>New &amp; Upcoming · Dec 2026 – 2027</span>
-          </div>
-          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal tracking-tight">
-            Upcoming Festivals &amp; Cultural Events
-          </h2>
-          <p class="text-xs sm:text-sm text-charcoal/65 mt-1 font-light">
-            Freshly added winter, spring, and monsoon celebrations across Garhwal and Kumaon.
-          </p>
-        </div>
-
-        <a x-show="previousFestivals.length > 0"
-           href="#previous-events-section"
-           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface border border-stone/70 text-xs font-semibold text-charcoal/80 hover:text-terracotta hover:border-terracotta/50 transition-colors self-start sm:self-auto">
-          <i data-lucide="history" class="w-3.5 h-3.5 text-charcoal/60"></i>
-          <span>Previous Events (<span x-text="previousFestivals.length"></span>)</span>
-          <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
-        </a>
-      </div>
-
-      <div x-show="filteredFestivals.length > 0 && upcomingFestivals.length === 0"
-           class="p-8 text-center bg-surface rounded-2xl border border-stone/50 mb-8">
-        <p class="text-sm text-charcoal/75 font-medium">
-          No upcoming events match your current filters — see <a href="#previous-events-section" class="text-terracotta font-bold underline">Previous Events (<span x-text="previousFestivals.length"></span>)</a> below.
-        </p>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        
-        <template x-for="fest in upcomingFestivals" :key="'up-' + fest.id">
-          <article class="bg-surface rounded-3xl border border-stone/60 shadow-card overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1.5 hover:shadow-card-hover group">
-            
-            <div class="relative aspect-video w-full overflow-hidden bg-stone/20 block cursor-pointer group/img"
-                 @click="openModal(fest)">
-              <img :src="fest.image"
-                   :alt="fest.title + ' in ' + fest.location"
-                   class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                   loading="lazy">
-              
-              <div class="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-transparent to-black/30 pointer-events-none"></div>
-
-              <div class="absolute top-3.5 left-3.5 z-10 flex flex-wrap items-center gap-1.5">
-                <span x-show="fest.is_new"
-                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 text-charcoal text-[10px] font-extrabold uppercase tracking-wider shadow-sm">
-                  <i data-lucide="sparkles" class="w-3 h-3"></i>
-                  <span>New</span>
-                </span>
-                <span x-show="fest.is_happening_soon"
-                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/95 text-white text-[10px] font-bold uppercase tracking-wider shadow-sm">
-                  <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-                  <span>Upcoming Soon</span>
-                </span>
-                <span x-show="!fest.is_new && !fest.is_happening_soon"
-                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-pine/90 text-ivory text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm">
-                  <i data-lucide="shield-check" class="w-3 h-3 text-emerald-300"></i>
-                  <span>Verified Cultural Info</span>
-                </span>
-              </div>
-
-              <div class="absolute top-3.5 right-3.5 z-10">
-                <span class="inline-block px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider shadow-sm"
-                      :class="fest.region === 'garhwal' ? 'bg-amber-600 text-white' : 'bg-terracotta text-white'"
-                      x-text="fest.region_name"></span>
-              </div>
-
-              <div class="absolute inset-x-0 bottom-0 p-3.5 text-white flex items-center justify-between text-xs font-medium">
-                <div class="flex items-center gap-1.5 truncate">
-                  <i data-lucide="map-pin" class="w-3.5 h-3.5 text-terracotta flex-shrink-0"></i>
-                  <span class="truncate" x-text="fest.location"></span>
-                </div>
-                <div class="flex items-center gap-1 text-[11px] text-white/90 flex-shrink-0">
-                  <i data-lucide="calendar" class="w-3 h-3 text-terracotta"></i>
-                  <span x-text="fest.season_name.split('/')[0]"></span>
-                </div>
-              </div>
-
-              <div class="absolute bottom-1 right-2 z-10 pointer-events-none">
-                <span class="text-[8px] text-white/50 tracking-tight" x-text="'Photo: ' + fest.image_attribution.split('/')[0]"></span>
-              </div>
-            </div>
-
-            <div class="p-6 flex flex-col flex-1">
-              
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-terracotta"
-                      x-text="fest.category"></span>
-                <span class="text-[11px] font-medium text-charcoal/50"
-                      x-text="fest.date_display"></span>
-              </div>
-
-              <h3 class="font-serif text-2xl font-bold text-charcoal group-hover:text-terracotta transition-colors mb-1 leading-snug cursor-pointer"
-                  @click="openModal(fest)"
-                  x-text="fest.title"></h3>
-
-              <p class="text-xs text-charcoal/60 font-medium italic mb-3"
-                 x-text="fest.subtitle"></p>
-
-              <div class="mb-4 p-2.5 rounded-xl bg-ivory border border-stone/50 flex items-start gap-2 text-[11px] text-charcoal/70">
-                <i data-lucide="info" class="w-3.5 h-3.5 text-terracotta flex-shrink-0 mt-0.5"></i>
-                <span class="leading-tight font-light" x-text="fest.date_note"></span>
-              </div>
-
-              <p class="text-xs sm:text-sm text-charcoal/80 leading-relaxed font-light mb-5 flex-1"
-                 x-text="fest.short_story"></p>
-
-              <div class="pt-3 border-t border-stone/30 mb-5">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-charcoal/50 block mb-2">
-                  What Tourists Experience
-                </span>
-                <div class="flex flex-wrap gap-1.5">
-                  <template x-for="exp in fest.visitor_experience.slice(0, 3)" :key="exp">
-                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-[11px] font-medium text-charcoal/80">
-                      <span class="w-1 h-1 rounded-full bg-terracotta"></span>
-                      <span x-text="exp"></span>
-                    </span>
-                  </template>
-                  <span x-show="fest.visitor_experience.length > 3"
-                        class="text-[10px] text-charcoal/50 self-center pl-1 italic">
-                    + <span x-text="fest.visitor_experience.length - 3"></span> more
-                  </span>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-2 pt-2 mt-auto">
-                <a :href="'/culture/festivals/' + fest.slug"
-                   class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold shadow-sm transition-all duration-300 group/btn">
-                  <span>Explore Festival</span>
-                  <i data-lucide="arrow-right" class="w-4 h-4 transition-transform duration-300 group-hover/btn:translate-x-1"></i>
-                </a>
-
-                <button type="button"
-                        @click="openModal(fest)"
-                        title="Quick View Details"
-                        class="p-2.5 rounded-xl bg-ivory border border-stone/70 text-charcoal hover:text-terracotta hover:border-terracotta transition-colors flex items-center justify-center">
-                  <i data-lucide="eye" class="w-4 h-4"></i>
-                </button>
-              </div>
-
-            </div>
-
-          </article>
-        </template>
-
-      </div>
-    </section>
-
-    <!-- ============================================================
-         3B. PREVIOUS EVENTS & PAST CELEBRATIONS (2026 ARCHIVE SECTION)
-         ============================================================ -->
-    <section id="previous-events-section"
-             x-show="previousFestivals.length > 0"
-             aria-label="Previous Events and Past Celebrations"
-             class="mb-24 pt-10 border-t border-stone/50">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-        <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-stone/30 border border-stone/50 text-charcoal/75 text-[11px] font-bold uppercase tracking-wider mb-2">
-            <i data-lucide="history" class="w-3.5 h-3.5 text-charcoal/70"></i>
-            <span>Previous Events · 2026 Archive</span>
-          </div>
-          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal tracking-tight">
-            Previous Events &amp; Past Celebrations
-          </h2>
-          <p class="text-xs sm:text-sm text-charcoal/65 mt-1 font-light">
-            Earlier 2026 festivals, melas, and pilgrimages preserved with complete rituals and travel guides for future visits.
-          </p>
-        </div>
-
-        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-stone/60 text-xs font-semibold text-charcoal/70 self-start sm:self-auto">
-          <i data-lucide="archive" class="w-3.5 h-3.5 text-terracotta"></i>
-          <span><span x-text="previousFestivals.length"></span> Archived Events</span>
-        </span>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        <template x-for="fest in previousFestivals" :key="'prev-' + fest.id">
-          <article class="bg-surface/90 rounded-3xl border border-stone/60 shadow-card overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover group">
-            
-            <div class="relative aspect-video w-full overflow-hidden bg-stone/20 block cursor-pointer group/img"
-                 @click="openModal(fest)">
-              <img :src="fest.image"
-                   :alt="fest.title + ' in ' + fest.location"
-                   class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 opacity-95"
-                   loading="lazy">
-              
-              <div class="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-transparent to-black/30 pointer-events-none"></div>
-
-              <div class="absolute top-3.5 left-3.5 z-10">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-charcoal/85 text-ivory text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm">
-                  <i data-lucide="check-circle-2" class="w-3 h-3 text-stone"></i>
-                  <span>Completed · 2026</span>
-                </span>
-              </div>
-
-              <div class="absolute top-3.5 right-3.5 z-10">
-                <span class="inline-block px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider shadow-sm"
-                      :class="fest.region === 'garhwal' ? 'bg-amber-600 text-white' : 'bg-terracotta text-white'"
-                      x-text="fest.region_name"></span>
-              </div>
-
-              <div class="absolute inset-x-0 bottom-0 p-3.5 text-white flex items-center justify-between text-xs font-medium">
-                <div class="flex items-center gap-1.5 truncate">
-                  <i data-lucide="map-pin" class="w-3.5 h-3.5 text-terracotta flex-shrink-0"></i>
-                  <span class="truncate" x-text="fest.location"></span>
-                </div>
-                <div class="flex items-center gap-1 text-[11px] text-white/90 flex-shrink-0">
-                  <i data-lucide="calendar" class="w-3 h-3 text-terracotta"></i>
-                  <span x-text="fest.season_name.split('/')[0]"></span>
-                </div>
-              </div>
-            </div>
-
-            <div class="p-6 flex flex-col flex-1">
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-charcoal/65"
-                      x-text="fest.category"></span>
-                <span class="text-[11px] font-medium text-charcoal/50"
-                      x-text="fest.date_display"></span>
-              </div>
-
-              <h3 class="font-serif text-xl sm:text-2xl font-bold text-charcoal group-hover:text-terracotta transition-colors mb-1 leading-snug cursor-pointer"
-                  @click="openModal(fest)"
-                  x-text="fest.title"></h3>
-
-              <p class="text-xs text-charcoal/60 font-medium italic mb-3"
-                 x-text="fest.subtitle"></p>
-
-              <p class="text-xs sm:text-sm text-charcoal/75 leading-relaxed font-light mb-5 flex-1"
-                 x-text="fest.short_story"></p>
-
-              <div class="flex items-center gap-2 pt-2 mt-auto">
-                <a :href="'/culture/festivals/' + fest.slug"
-                   class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-charcoal hover:bg-terracotta text-white text-xs font-bold shadow-sm transition-all duration-300 group/btn">
-                  <span>View Cultural Guide</span>
-                  <i data-lucide="arrow-right" class="w-4 h-4 transition-transform duration-300 group-hover/btn:translate-x-1"></i>
-                </a>
-
-                <button type="button"
-                        @click="openModal(fest)"
-                        title="Quick View Details"
-                        class="p-2.5 rounded-xl bg-ivory border border-stone/70 text-charcoal hover:text-terracotta hover:border-terracotta transition-colors flex items-center justify-center">
-                  <i data-lucide="eye" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
-
-          </article>
-        </template>
-      </div>
-    </section>
 
     <!-- ============================================================
          4. LIVING CULTURE OF UTTARAKHAND (DEDICATED 6-CARD SECTION)

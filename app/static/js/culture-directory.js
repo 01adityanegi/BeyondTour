@@ -197,11 +197,11 @@ function initLivingCultureDirectory() {
         [30.2790, 79.7620]  // Stage 18: Homkund (Final Destination)
       ];
 
-      // Outer glow line
+      // Outer glow line (subtler since 2026 yatra concluded)
       this.trailGlow = L.polyline(trailWaypoints, {
         color: '#f59e0b',
-        weight: 7,
-        opacity: 0.5,
+        weight: 6,
+        opacity: 0.2,
         lineCap: 'round',
         lineJoin: 'round'
       }).addTo(map);
@@ -209,8 +209,8 @@ function initLivingCultureDirectory() {
       // Main dashed trail
       this.trailPolyline = L.polyline(trailWaypoints, {
         color: '#b45309',
-        weight: 3.5,
-        opacity: 0.95,
+        weight: 3,
+        opacity: 0.45,
         dashArray: '6, 8',
         lineCap: 'round',
         lineJoin: 'round'
@@ -219,16 +219,16 @@ function initLivingCultureDirectory() {
       this.trailPolyline.bindPopup(`
         <div class="p-3.5 text-xs max-w-xs">
           <div class="flex items-center gap-1.5 text-amber-400 font-bold uppercase tracking-wider text-[10px]">
-            <span>Sacred Himalayan Pilgrimage Trail</span>
+            <span>2026 Pilgrimage Concluded · Next: 2038</span>
           </div>
           <div class="text-sm font-serif font-bold text-white mt-1">Shri Nanda Devi Raj Jat Trail (280 km)</div>
           <p class="text-white/85 text-[11px] mt-1.5 leading-relaxed">
-            A 22-day barefoot pilgrimage from Nauti village to Homkund Lake at the base of Mount Trishul.
+            Completed 5–23 Sep 2026 across 18 sacred stages from Nauti village to Homkund Lake.
           </p>
           <div class="mt-3 pt-2 border-t border-white/15 flex items-center justify-between">
-            <span class="text-[10px] text-amber-300 font-semibold">18 Sacred Stages</span>
+            <span class="text-[10px] text-amber-300 font-semibold">18 Completed Stages</span>
             <a href="#nanda-raj-jat-section" class="px-2.5 py-1 rounded-lg bg-amber-500 text-charcoal font-bold text-[10px] hover:bg-amber-400 transition-colors">
-              Explore Stages ↓
+              Completed Archive ↓
             </a>
           </div>
         </div>
@@ -293,7 +293,7 @@ function initLivingCultureDirectory() {
         const isYatra = loc.id === 'nauti' || loc.id === 'wan-village' || loc.id === 'homkund';
 
         const bgClass = isYatra 
-          ? 'bg-amber-600 text-white border-amber-300 ring-2 ring-amber-400/50' 
+          ? 'bg-stone-800/95 text-amber-200 border-amber-400/50' 
           : (isGarhwal 
               ? 'bg-[#16302b] text-[#f7f3ec] border-[#6b8f71]' 
               : 'bg-[#c1622d] text-white border-amber-200');
@@ -301,7 +301,7 @@ function initLivingCultureDirectory() {
         const iconHtml = `
           <div class="relative cursor-pointer transition-transform duration-200 hover:scale-110">
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-lg border ${bgClass} whitespace-nowrap">
-              <span class="w-2 h-2 rounded-full ${isYatra ? 'bg-amber-200 animate-ping' : 'bg-white/80'}"></span>
+              <span class="w-2 h-2 rounded-full ${isYatra ? 'bg-amber-300' : 'bg-white/80'}"></span>
               <span>${loc.name}</span>
             </div>
           </div>
@@ -341,7 +341,7 @@ function initLivingCultureDirectory() {
                       class="px-3 py-1 rounded-lg bg-terracotta text-white font-bold text-[11px] hover:bg-terracotta-hover transition-colors shadow-xs">
                 Filter Festivals Below ↓
               </button>
-              ${isYatra ? `<a href="#nanda-raj-jat-section" class="text-[10px] text-amber-300 underline font-medium">Raj Jat Details</a>` : ''}
+              ${isYatra ? `<a href="#nanda-raj-jat-section" class="text-[10px] text-amber-300 underline font-medium">Completed Archive ↓</a>` : ''}
             </div>
           </div>
         `);
@@ -359,6 +359,20 @@ function initLivingCultureDirectory() {
       if (!this.mapInstance) return;
       const filtered = this.filteredMapLocations;
       const filteredIds = new Set(filtered.map(l => l.id));
+
+      // Toggle Raj Jat trail visibility & opacity based on mapFilterMode
+      if (this.trailPolyline && this.trailGlow) {
+        if (this.mapFilterMode === 'festivals') {
+          this.trailPolyline.setStyle({ opacity: 0 });
+          this.trailGlow.setStyle({ opacity: 0 });
+        } else if (this.mapFilterMode === 'pilgrimage') {
+          this.trailPolyline.setStyle({ opacity: 0.95 });
+          this.trailGlow.setStyle({ opacity: 0.45 });
+        } else {
+          this.trailPolyline.setStyle({ opacity: 0.45 });
+          this.trailGlow.setStyle({ opacity: 0.2 });
+        }
+      }
 
       Object.entries(this.mapMarkers).forEach(([id, marker]) => {
         if (filteredIds.has(id)) {
