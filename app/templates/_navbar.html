@@ -30,7 +30,20 @@
     <div class="flex items-center justify-between h-20">
 
 
-      <a href="{{ url_for('main.index') }}" class="flex items-center gap-3 group focus:outline-none"
+      {% set is_business_user = current_user.is_authenticated and current_user.role in ['guide', 'hotel_owner', 'local_business', 'taxi_driver', 'business'] %}
+      {% if is_business_user %}
+        {% if current_user.role == 'guide' %}
+          {% set brand_href = url_for('guides.guide_inbox') %}
+        {% elif current_user.role == 'taxi_driver' %}
+          {% set brand_href = url_for('taxis.driver_dashboard') %}
+        {% else %}
+          {% set brand_href = url_for('business_dashboard.index') %}
+        {% endif %}
+      {% else %}
+        {% set brand_href = url_for('main.index') %}
+      {% endif %}
+
+      <a href="{{ brand_href }}" class="flex items-center gap-3 group focus:outline-none"
         aria-label="Beyond Tour Homepage">
         <div
           class="w-11 h-11 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center p-1 group-hover:border-terracotta/50 group-hover:bg-white/10 transition-all shadow-sm">
@@ -46,20 +59,40 @@
 
 
       <div class="hidden lg:flex items-center gap-6">
-        {% set nav_links = [
-        ('main.index', 'Home'),
-        ('culture.index', 'Culture'),
-        ('culture.art', 'Art'),
-        ('culture.food', 'Food'),
-        ('destinations.index', 'Destinations'),
-        ('hotels.index', 'Hotels and Homestays'),
-        ('guides.index', 'Guides'),
-        ('community.index', 'Community')
-        ] %}
+        {% if is_business_user %}
+          {% if current_user.role == 'guide' %}
+            {% set nav_links = [
+              ('guides.guide_inbox', 'Inbox & Booked Calendar'),
+              ('business_dashboard.index', 'My Guide Profile')
+            ] %}
+          {% elif current_user.role == 'taxi_driver' %}
+            {% set nav_links = [
+              ('taxis.driver_dashboard', 'Taxi Hub & Calendar')
+            ] %}
+          {% elif current_user.role == 'local_business' %}
+            {% set nav_links = [
+              ('business_dashboard.index', 'My Local Shop')
+            ] %}
+          {% else %}
+            {% set nav_links = [
+              ('business_dashboard.index', 'My Homestays & Bookings')
+            ] %}
+          {% endif %}
+        {% else %}
+          {% set nav_links = [
+            ('main.index', 'Home'),
+            ('culture.index', 'Culture'),
+            ('culture.art', 'Art'),
+            ('culture.food', 'Food'),
+            ('destinations.index', 'Destinations'),
+            ('hotels.index', 'Hotels and Homestays'),
+            ('guides.index', 'Guides'),
+            ('taxis.index', 'Taxis'),
+            ('community.index', 'Community')
+          ] %}
+        {% endif %}
         {% for endpoint, label in nav_links %}
-        {% set is_active = (request.endpoint == endpoint) or (endpoint == 'hotels.index' and request.blueprint ==
-        'hotels') or (endpoint == 'guides.index' and request.blueprint == 'guides') or (endpoint == 'community.index'
-        and request.blueprint == 'community') %}
+        {% set is_active = (request.endpoint == endpoint) or (not is_business_user and ((endpoint == 'hotels.index' and request.blueprint == 'hotels') or (endpoint == 'guides.index' and request.blueprint == 'guides') or (endpoint == 'taxis.index' and request.blueprint == 'taxis') or (endpoint == 'community.index' and request.blueprint == 'community'))) %}
         <a href="{{ url_for(endpoint) }}" class="relative py-2 text-sm font-medium transition-colors focus:outline-none
                     {% if is_active %}text-ivory font-semibold{% else %}text-ivory/80 hover:text-ivory{% endif %}">
           {{ label }}
@@ -73,20 +106,28 @@
 
       <!-- Right: Search + Auth State -->
       <div class="hidden lg:flex items-center gap-4">
+        {% if not is_business_user %}
         <!-- Lucide Search Icon -->
         <button @click="searchOpen = true"
           class="p-2 text-ivory/80 hover:text-ivory hover:bg-white/5 rounded-full transition-colors focus:outline-none"
           title="Search destinations and experiences">
           <i data-lucide="search" class="w-5 h-5"></i>
         </button>
+        {% endif %}
 
         {% if current_user.is_authenticated %}
+        {% if not is_business_user %}
         <!-- Plan Trip Action -->
         <a href="{{ url_for('trip_planner.index') }}"
           class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-ivory text-xs font-semibold tracking-wide uppercase transition-all flex items-center gap-2">
           <i data-lucide="sparkles" class="w-3.5 h-3.5 text-terracotta"></i>
           <span>Plan Trip</span>
         </a>
+        {% else %}
+        <span class="px-3 py-1 rounded-full bg-white/10 text-ivory/80 text-[11px] font-semibold uppercase tracking-wider">
+          {{ current_user.role | replace('_', ' ') | title }} Portal
+        </span>
+        {% endif %}
 
         <!-- Avatar + Dropdown -->
         <div class="relative" x-data>
@@ -125,6 +166,7 @@
               {% endif %}
             </div>
             <div class="py-1">
+              {% if not is_business_user %}
               <a href="{{ url_for('my_trips.index') }}"
                 class="flex items-center gap-3 px-4 py-2.5 text-sm text-charcoal hover:bg-ivory hover:text-terracotta transition-colors">
                 <i data-lucide="map" class="w-4 h-4 text-charcoal/60"></i>
@@ -135,17 +177,26 @@
                 <i data-lucide="bookmark" class="w-4 h-4 text-charcoal/60"></i>
                 <span>Wishlist</span>
               </a>
+              {% endif %}
+              {% if current_user.role in ['guide', 'tourist', 'admin'] %}
               <a href="{{ url_for('guides.guide_inbox') }}"
                 class="flex items-center gap-3 px-4 py-2.5 text-sm text-charcoal hover:bg-ivory hover:text-terracotta transition-colors">
                 <i data-lucide="message-square" class="w-4 h-4 text-charcoal/60"></i>
                 <span>{{ 'Guide Inbox' if current_user.role == 'guide' else 'Guide Messages' }}</span>
               </a>
+              {% endif %}
               <a href="{{ url_for('auth.profile') }}"
                 class="flex items-center gap-3 px-4 py-2.5 text-sm text-charcoal hover:bg-ivory hover:text-terracotta transition-colors">
                 <i data-lucide="user" class="w-4 h-4 text-charcoal/60"></i>
                 <span>Profile</span>
               </a>
-              {% if current_user.role in ['business', 'hotel_owner', 'local_business', 'guide', 'admin'] %}
+              {% if current_user.role == 'taxi_driver' %}
+              <a href="{{ url_for('taxis.driver_dashboard') }}"
+                class="flex items-center gap-3 px-4 py-2.5 text-sm text-charcoal hover:bg-ivory hover:text-terracotta transition-colors">
+                <i data-lucide="car" class="w-4 h-4 text-charcoal/60"></i>
+                <span>Taxi Hub</span>
+              </a>
+              {% elif current_user.role in ['business', 'hotel_owner', 'local_business', 'guide', 'admin'] %}
               <a href="{{ url_for('business_dashboard.index') }}"
                 class="flex items-center gap-3 px-4 py-2.5 text-sm text-charcoal hover:bg-ivory hover:text-terracotta transition-colors">
                 <i data-lucide="store" class="w-4 h-4 text-charcoal/60"></i>
@@ -246,6 +297,7 @@
             {{ label }}
           </a>
           {% endfor %}
+          {% if not is_business_user %}
           <a href="{{ url_for('trip_planner.smart_route') }}" @click="mobileOpen = false"
             class="min-h-[44px] flex items-center gap-2 px-4 py-3 rounded-xl text-base font-semibold text-terracotta hover:bg-white/10 transition-colors">
             <i data-lucide="map" class="w-4 h-4"></i>
@@ -276,6 +328,7 @@
             <a href="{{ url_for('destinations.district_detail', slug='chamoli') }}" @click="mobileOpen = false"
               class="min-h-[40px] flex items-center px-3 py-1.5 rounded-lg text-sm text-ivory/80 hover:bg-white/10">Chamoli</a>
           </div>
+          {% endif %}
         </div>
       </div>
 
@@ -295,6 +348,7 @@
             <p class="text-xs text-ivory/60 truncate">{{ current_user.email }}</p>
           </div>
         </div>
+        {% if not is_business_user %}
         <a href="{{ url_for('trip_planner.index') }}" @click="mobileOpen = false"
           class="min-h-[44px] flex items-center justify-center w-full px-4 py-3 rounded-full bg-terracotta text-white font-medium text-sm hover:bg-terracotta-hover transition-colors">
           Plan a Trip with AI
@@ -311,6 +365,7 @@
             <span>Saved List</span>
           </a>
         </div>
+        {% endif %}
         {% if current_user.role in ['admin', 'tourism_board'] %}
         <a href="{{ url_for('admin.index') }}" @click="mobileOpen = false"
           class="min-h-[44px] flex items-center justify-center w-full px-4 py-2.5 rounded-xl border border-terracotta/40 text-terracotta font-bold text-sm hover:bg-terracotta/10 transition-colors">

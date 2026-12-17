@@ -12,6 +12,7 @@ function guideBooking() {
     endDate: '',
     guests: 2,
     message: '',
+    advanceAmount: 500,
     selectedExperiences: ['🏡 Village Homestay & Living', '🍲 Kumaoni & Garhwali Food'],
     selectedDestinations: [],
     isSubmitting: false,
@@ -76,6 +77,7 @@ function guideBooking() {
       if (guide && guide.district && (!this.selectedDestinations || this.selectedDestinations.length === 0)) {
         this.selectedDestinations = [guide.district];
       }
+      this.syncAdvanceBounds();
 
       this.$nextTick(() => {
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -122,6 +124,28 @@ function guideBooking() {
       return days * rate;
     },
 
+    minAdvance() {
+      return Math.min(500, this.calculateTotal());
+    },
+
+    maxAdvance() {
+      const minAdv = this.minAdvance();
+      return Math.max(minAdv, Math.floor(this.calculateTotal() * 0.5));
+    },
+
+    commissionAmount() {
+      return Math.round(this.calculateTotal() * 0.10);
+    },
+
+    syncAdvanceBounds() {
+      const minAdv = this.minAdvance();
+      const maxAdv = this.maxAdvance();
+      let val = Number(this.advanceAmount) || minAdv;
+      if (val < minAdv) val = minAdv;
+      if (val > maxAdv) val = maxAdv;
+      this.advanceAmount = val;
+    },
+
     async submitBooking(e) {
       if (e) e.preventDefault();
 
@@ -141,11 +165,13 @@ function guideBooking() {
       const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ||
                         document.querySelector('input[name="csrf_token"]')?.value || '';
 
+      this.syncAdvanceBounds();
       const formData = new FormData();
       formData.append('csrf_token', csrfToken);
       formData.append('start_date', this.startDate);
       formData.append('end_date', this.endDate || this.startDate);
       formData.append('guests', this.guests || 1);
+      formData.append('advance_amount', this.advanceAmount);
       formData.append('message', this.message || '');
 
       this.selectedExperiences.forEach(exp => formData.append('experiences', exp));

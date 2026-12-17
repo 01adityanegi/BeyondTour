@@ -7,7 +7,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash
 from app.blueprints.auth import bp
 from app.extensions import db, limiter
-from app.models import User, Guide
+from app.models import User, Guide, TaxiDriver
 
 # Firebase Admin SDK stub / integration
 try:
@@ -32,6 +32,17 @@ def validate_password_strength(password):
     return True, ""
 
 
+def _post_login_redirect(user, next_page=None):
+    """Route business roles directly to their business workspace."""
+    if user.role == 'guide':
+        return redirect(url_for('guides.guide_inbox'))
+    if user.role == 'taxi_driver':
+        return redirect(url_for('taxis.driver_dashboard'))
+    if user.role in ('hotel_owner', 'local_business', 'business'):
+        return redirect(url_for('business_dashboard.index'))
+    return redirect(next_page or url_for('main.index'))
+
+
 # ---------------------------------------------------------------------------
 # Login
 # ---------------------------------------------------------------------------
@@ -39,7 +50,7 @@ def validate_password_strength(password):
 @limiter.limit("20 per minute")
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for('main.index'))
+        return _post_login_redirect(current_user)
 
     if request.method == 'POST':
         login_type = request.form.get('login_type', 'email')
@@ -56,7 +67,7 @@ def login():
                 login_user(user, remember=remember, duration=duration)
                 next_page = request.args.get('next')
                 flash(f'Welcome back, {user.name}!', 'success')
-                return redirect(next_page or url_for('main.index'))
+                return _post_login_redirect(user, next_page)
             
             flash('Invalid email or password.', 'danger')
 
@@ -139,6 +150,17 @@ SIGNUP_ROLES = {
         'badge': 'Verified Guide Network',
         'cta': 'Create Guide Account',
     },
+    'taxi-driver': {
+        'slug': 'taxi-driver',
+        'db_role': 'taxi_driver',
+        'label': 'Taxi Driver',
+        'short_label': 'Taxi Driver',
+        'title': 'Taxi Driver Sign Up',
+        'subtitle': 'List your mountain cab or SUV, accept ride requests, and manage your booked calendar.',
+        'icon': 'car',
+        'badge': 'Verified Mountain Cabs',
+        'cta': 'Create Taxi Driver Account',
+    },
 }
 
 DB_ROLE_TO_SLUG = {
@@ -149,6 +171,8 @@ DB_ROLE_TO_SLUG = {
     'local_business': 'local-business',
     'business': 'local-business',
     'guide': 'guide',
+    'taxi_driver': 'taxi-driver',
+    'taxi-driver': 'taxi-driver',
 }
 
 
@@ -252,15 +276,30 @@ def _handle_signup(role_slug='traveler'):
             )
             db.session.add(guide_profile)
 
+        # If registering as a Taxi Driver, create a linked TaxiDriver profile
+        if db_role == 'taxi_driver':
+            taxi_profile = TaxiDriver(
+                user_id=user.id,
+                name=name,
+                vehicle_type='SUV',
+                vehicle_model=business_name or 'Mahindra Bolero / Innova',
+                seating_capacity=6,
+                region=region,
+                district=district,
+                routes_covered=f"{district} Local & Hill Transfers",
+                rate_per_day=daily_rate,
+                rate_per_km=18,
+                bio=bio_input or f"Verified local mountain taxi driver based in {district}, {region.capitalize()}.",
+                status='live',
+                is_available=True,
+            )
+            db.session.add(taxi_profile)
+
         db.session.commit()
 
         login_user(user)
         flash(f'Account created as {role_cfg["label"]}! Welcome to Beyond Tour, {name}.', 'success')
-        if db_role == 'guide':
-            return redirect(url_for('guides.guide_inbox'))
-        if db_role in ('hotel_owner', 'local_business'):
-            return redirect(url_for('business_dashboard.index'))
-        return redirect(url_for('main.index'))
+        return _post_login_redirect(user)
 
     return render_template(
         'auth/signup.html',
@@ -299,6 +338,12 @@ def signup_local_business():
 @limiter.limit("15 per minute")
 def signup_guide():
     return _handle_signup('guide')
+
+
+@bp.route('/signup/taxi-driver', methods=['GET', 'POST'])
+@limiter.limit("15 per minute")
+def signup_taxi_driver():
+    return _handle_signup('taxi-driver')
 
 
 # ---------------------------------------------------------------------------

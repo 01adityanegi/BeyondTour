@@ -100,6 +100,9 @@ def create_app(config_class=Config):
     from app.blueprints.safety import bp as safety_bp
     app.register_blueprint(safety_bp)
 
+    from app.blueprints.taxis import bp as taxis_bp
+    app.register_blueprint(taxis_bp, url_prefix='/taxis')
+
     @app.errorhandler(404)
     def page_not_found(e):
         from flask import render_template
@@ -112,18 +115,92 @@ def create_app(config_class=Config):
 
     # Create tables (dev convenience)
     with app.app_context():
+        _ensure_sqlite_columns()
         db.create_all()
         _seed_new_tables()
 
     return app
 
 
+def _ensure_sqlite_columns():
+    """Add any newly introduced columns to existing SQLite tables safely."""
+    try:
+        from sqlalchemy import text
+        cols = [row[1] for row in db.session.execute(text("PRAGMA table_info(bookings)")).fetchall()]
+        if cols:
+            for col_name, col_type in [
+                ('advance_amount', 'INTEGER DEFAULT 0'),
+                ('commission_amount', 'INTEGER DEFAULT 0'),
+                ('net_payout', 'INTEGER DEFAULT 0'),
+            ]:
+                if col_name not in cols:
+                    db.session.execute(text(f"ALTER TABLE bookings ADD COLUMN {col_name} {col_type}"))
+            db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        import logging
+        logging.getLogger(__name__).warning(f'Column sync skipped: {e}')
+
+
 def _seed_new_tables():
     """One-time seeding of new intelligence tables if they're empty."""
     try:
-        from app.models import DestinationBaseline, Destination
+        from app.models import DestinationBaseline, Destination, TaxiDriver
         if DestinationBaseline.query.count() == 0:
             _seed_baselines()
+        if TaxiDriver.query.count() == 0:
+            sample_taxis = [
+                TaxiDriver(
+                    name='Harish Bisht',
+                    vehicle_type='SUV',
+                    vehicle_model='Toyota Innova Crysta',
+                    vehicle_number='UK-04-TA-4821',
+                    seating_capacity=6,
+                    region='kumaon',
+                    district='Nainital',
+                    routes_covered='Kathgodam, Nainital, Mukteshwar, Almora, Binsar, Ranikhet',
+                    rate_per_day=3200,
+                    rate_per_km=18,
+                    bio='12+ years driving Kumaon hill routes, safe mountain turns and station pickups from Kathgodam & Pantnagar.',
+                    verified=True,
+                    is_available=True,
+                    status='live',
+                ),
+                TaxiDriver(
+                    name='Dinesh Rawat',
+                    vehicle_type='4x4',
+                    vehicle_model='Mahindra Scorpio-N 4x4',
+                    vehicle_number='UK-07-TA-9134',
+                    seating_capacity=6,
+                    region='garhwal',
+                    district='Rudraprayag',
+                    routes_covered='Rishikesh, Devprayag, Chopta, Tungnath, Ukhimath, Guptkashi',
+                    rate_per_day=3600,
+                    rate_per_km=20,
+                    bio='All-weather Garhwal mountain specialist with snow-chain experience for winter Chopta & Auli trips.',
+                    verified=True,
+                    is_available=True,
+                    status='live',
+                ),
+                TaxiDriver(
+                    name='Pankaj Joshi',
+                    vehicle_type='Sedan',
+                    vehicle_model='Maruti Suzuki Dzire',
+                    vehicle_number='UK-01-TA-2209',
+                    seating_capacity=4,
+                    region='kumaon',
+                    district='Almora',
+                    routes_covered='Almora, Kasar Devi, Jageshwar, Kausani, Bageshwar',
+                    rate_per_day=2400,
+                    rate_per_km=14,
+                    bio='Comfortable 4-seater mountain cab for couples and solo travelers exploring Almora heritage trails.',
+                    verified=True,
+                    is_available=True,
+                    status='live',
+                ),
+            ]
+            db.session.add_all(sample_taxis)
+            db.session.commit()
     except Exception as e:
         import logging
         logging.getLogger(__name__).warning(f'Baseline seeding skipped: {e}')

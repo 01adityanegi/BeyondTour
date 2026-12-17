@@ -33,6 +33,8 @@ def log_audit(action, target_type, target_id, details=None):
 @bp.route('/')
 @login_required
 def index():
+    if current_user.role == 'taxi_driver':
+        return redirect(url_for('taxis.driver_dashboard'))
     if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'admin']:
         flash('Business account required.', 'warning')
         return redirect(url_for('main.index'))
@@ -43,7 +45,7 @@ def index():
         Booking.target_type == 'hotel',
         Booking.target_id.in_(hotel_ids)
     ).order_by(Booking.created_at.desc()).limit(10).all() if hotel_ids else []
-    total_revenue = sum(b.total_amount or 0 for b in recent_bookings if b.status == 'confirmed')
+    total_revenue = sum((b.net_payout if b.net_payout else b.total_amount or 0) for b in recent_bookings if b.status == 'confirmed')
 
     # Also check if user has a guide profile
     guide = Guide.query.filter(db.or_(Guide.user_id == current_user.id, Guide.name == current_user.name)).first()
@@ -64,6 +66,28 @@ def index():
         bookings=recent_bookings,
         total_revenue=total_revenue
     )
+
+
+@bp.route('/booking/<int:booking_id>/respond', methods=['POST'])
+@login_required
+def respond_booking(booking_id):
+    """Allow homestay/hotel owners to accept or decline a booking."""
+    booking = Booking.query.get_or_404(booking_id)
+    if booking.target_type != 'hotel':
+        abort(400)
+    hotel = Hotel.query.get_or_404(booking.target_id)
+    if hotel.owner_id != current_user.id and current_user.role != 'admin':
+        abort(403)
+
+    action = (request.form.get('action') or '').strip().lower()
+    if action == 'accept':
+        booking.status = 'confirmed'
+        flash(f'Booking #{booking.id} accepted!', 'success')
+    elif action == 'decline':
+        booking.status = 'declined'
+        flash(f'Booking #{booking.id} declined.', 'info')
+    db.session.commit()
+    return redirect(url_for('business_dashboard.index'))
 
 
 @bp.route('/hotel/new', methods=['POST'])

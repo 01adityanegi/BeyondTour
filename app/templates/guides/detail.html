@@ -487,6 +487,18 @@
             <span class="font-medium text-charcoal">Estimated Total:</span>
             <span class="font-bold text-sm text-terracotta" x-text="bookingSuccess ? ('₹' + Number(bookingSuccess.total_amount).toLocaleString('en-IN')) : ''"></span>
           </div>
+          <div class="flex justify-between text-[11px]">
+            <span class="text-charcoal/65">Advance Paid (Min ₹500 · Max 50%):</span>
+            <span class="font-semibold text-pine" x-text="bookingSuccess ? ('₹' + Number(bookingSuccess.advance_amount || 0).toLocaleString('en-IN')) : ''"></span>
+          </div>
+          <div class="flex justify-between text-[11px]">
+            <span class="text-charcoal/65">Balance Due on Trip:</span>
+            <span class="font-medium text-charcoal" x-text="bookingSuccess ? ('₹' + Number(bookingSuccess.remaining_amount || 0).toLocaleString('en-IN')) : ''"></span>
+          </div>
+          <div class="flex justify-between text-[10px] text-charcoal/50 pt-1 border-t border-stone/20">
+            <span>BeyondTour Platform Commission (10%):</span>
+            <span x-text="bookingSuccess ? ('₹' + Number(bookingSuccess.commission_amount || 0).toLocaleString('en-IN')) : ''"></span>
+          </div>
         </div>
 
         <button type="button" @click="closeModal()"
@@ -555,12 +567,12 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-charcoal mb-1">Start Date *</label>
-              <input type="date" name="start_date" x-model="startDate" required
+              <input type="date" name="start_date" x-model="startDate" @change="syncAdvanceBounds()" required
                      class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs text-charcoal bg-surface focus:outline-none focus:border-terracotta">
             </div>
             <div>
               <label class="block text-xs font-semibold text-charcoal mb-1">End Date</label>
-              <input type="date" name="end_date" x-model="endDate"
+              <input type="date" name="end_date" x-model="endDate" @change="syncAdvanceBounds()"
                      class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs text-charcoal bg-surface focus:outline-none focus:border-terracotta">
             </div>
           </div>
@@ -587,10 +599,29 @@
                       class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs text-charcoal bg-surface focus:outline-none focus:border-terracotta font-light resize-none"></textarea>
           </div>
 
-          <!-- Live Estimated Cost Summary -->
-          <div class="px-3 py-2 bg-ivory rounded-xl border border-stone/40 text-xs flex items-center justify-between">
-            <span class="text-charcoal/70" x-text="calculateDays() + ' Day' + (calculateDays() > 1 ? 's' : '') + ' Expedition'"></span>
-            <span class="font-semibold text-terracotta" x-text="'Estimated: ₹' + calculateTotal().toLocaleString('en-IN')"></span>
+          <!-- Live Estimated Cost & Advance Payment -->
+          <div class="p-3 bg-ivory rounded-2xl border border-stone/40 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-charcoal/70" x-text="calculateDays() + ' Day' + (calculateDays() > 1 ? 's' : '') + ' Expedition'"></span>
+              <span class="font-bold text-terracotta" x-text="'Total: ₹' + calculateTotal().toLocaleString('en-IN')"></span>
+            </div>
+            <div class="pt-2 border-t border-stone/30 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label class="font-semibold text-charcoal">Advance Payment <span class="text-[10px] font-normal text-charcoal/55">(Min ₹500 · Max 50%)</span></label>
+                <div class="flex items-center gap-1">
+                  <span class="text-charcoal/60">₹</span>
+                  <input type="number" name="advance_amount" x-model.number="advanceAmount"
+                         :min="minAdvance()" :max="maxAdvance()" @blur="syncAdvanceBounds()"
+                         class="w-24 px-2 py-1 rounded-lg border border-stone/60 bg-surface text-right font-semibold text-pine focus:outline-none focus:border-terracotta">
+                </div>
+              </div>
+              <input type="range" :min="minAdvance()" :max="maxAdvance()" step="50" x-model.number="advanceAmount"
+                     class="w-full accent-terracotta cursor-pointer">
+              <div class="flex items-center justify-between text-[11px] text-charcoal/65">
+                <span x-text="'Balance on trip: ₹' + Math.max(0, calculateTotal() - (Number(advanceAmount) || 0)).toLocaleString('en-IN')"></span>
+                <span x-text="'BeyondTour fee (10%): ₹' + commissionAmount().toLocaleString('en-IN')"></span>
+              </div>
+            </div>
           </div>
 
           <!-- Buttons -->

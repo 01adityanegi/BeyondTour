@@ -1,0 +1,204 @@
+{% extends '_base.html' %}
+{% block title %}{{ title or 'Taxi Driver Hub — Beyond Tour' }}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+    <div>
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pine/10 text-pine text-[11px] font-bold uppercase tracking-wider mb-2">
+        <i data-lucide="car" class="w-3.5 h-3.5"></i> Taxi Driver Business Workspace
+      </span>
+      <h1 class="font-serif text-3xl font-bold text-charcoal">Welcome, {{ taxi.name }}</h1>
+      <p class="text-xs text-charcoal/65 mt-1">Manage your vehicle details, accept or decline ride requests, and track your booked calendar.</p>
+    </div>
+    <div class="p-4 rounded-2xl bg-surface border border-stone/60 shadow-xs text-right">
+      <span class="text-[11px] uppercase tracking-wider text-charcoal/55 block">Confirmed Net Payout (90%)</span>
+      <span class="font-serif text-2xl font-bold text-pine">₹{{ total_payout|format_number }}</span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Left: Vehicle & Rate Settings -->
+    <div class="lg:col-span-5 bg-surface rounded-3xl border border-stone/60 shadow-card p-6">
+      <h2 class="font-serif text-xl font-bold text-charcoal mb-4">My Vehicle &amp; Routes</h2>
+      <form method="POST" action="{{ url_for('taxis.driver_dashboard') }}" class="space-y-3 text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Vehicle Type</label>
+            <select name="vehicle_type" class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory">
+              {% for vt in ['Sedan', 'SUV', '4x4', 'Tempo Traveller'] %}
+              <option value="{{ vt }}" {{ 'selected' if taxi.vehicle_type == vt else '' }}>{{ vt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Seats</label>
+            <input type="number" name="seating_capacity" min="2" max="20" value="{{ taxi.seating_capacity or 6 }}"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Vehicle Model</label>
+            <input type="text" name="vehicle_model" value="{{ taxi.vehicle_model or '' }}"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory">
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Registration No.</label>
+            <input type="text" name="vehicle_number" value="{{ taxi.vehicle_number or '' }}" placeholder="UK-04-TA-1234"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Base District</label>
+            <input type="text" name="district" value="{{ taxi.district or '' }}"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory">
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Phone</label>
+            <input type="text" name="phone" value="{{ taxi.phone or '' }}"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Daily Rate (₹)</label>
+            <input type="number" name="rate_per_day" value="{{ taxi.rate_per_day or 2800 }}"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory">
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Per KM Rate (₹)</label>
+            <input type="number" name="rate_per_km" value="{{ taxi.rate_per_km or 18 }}"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory">
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-charcoal mb-1">Routes Covered</label>
+          <input type="text" name="routes_covered" value="{{ taxi.routes_covered or '' }}"
+                 class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory">
+        </div>
+        <div>
+          <label class="block font-semibold text-charcoal mb-1">Driver Bio</label>
+          <textarea name="bio" rows="2" class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory resize-none">{{ taxi.bio or '' }}</textarea>
+        </div>
+        <label class="flex items-center gap-2 pt-1 cursor-pointer">
+          <input type="checkbox" name="is_available" {{ 'checked' if taxi.is_available else '' }} class="accent-pine">
+          <span class="font-semibold text-charcoal">Available for new bookings</span>
+        </label>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-pine hover:bg-charcoal text-white font-bold transition-colors cursor-pointer">
+          Save Taxi Profile
+        </button>
+      </form>
+    </div>
+
+    <!-- Right: Ride Requests & Calendar -->
+    <div class="lg:col-span-7 space-y-6">
+      <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-6">
+        <h2 class="font-serif text-xl font-bold text-charcoal mb-4">Ride Requests ({{ bookings|length }})</h2>
+        {% if bookings %}
+        <div class="space-y-3">
+          {% for b in bookings %}
+          {% set b_total = b.total_amount or 0 %}
+          {% set b_adv = b.advance_amount or 0 %}
+          {% set b_comm = b.commission_amount if b.commission_amount is not none else ((b_total * 0.10)|round|int) %}
+          {% set b_net = b.net_payout if b.net_payout is not none else (b_total - b_comm) %}
+          <div class="p-4 rounded-2xl bg-ivory border border-stone/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="text-xs space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-charcoal">#{{ b.id }} · {{ b.user.name if b.user else 'Traveler' }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase
+                  {% if b.status == 'confirmed' %}bg-emerald-100 text-emerald-800
+                  {% elif b.status == 'declined' %}bg-red-100 text-red-700
+                  {% else %}bg-amber-100 text-amber-800{% endif %}">
+                  {{ 'Booked' if b.status == 'confirmed' else b.status|capitalize }}
+                </span>
+              </div>
+              <p class="text-charcoal/70">{{ b.check_in.strftime('%d %b %Y') if b.check_in else '' }} – {{ b.check_out.strftime('%d %b %Y') if b.check_out else '' }} · {{ b.guests or 1 }} passengers</p>
+              <p class="text-[11px] text-charcoal/70">Total: <strong>₹{{ b_total|format_number }}</strong> · Advance: <strong class="text-pine">₹{{ b_adv|format_number }}</strong> · BeyondTour Fee (10%): <strong>₹{{ b_comm|format_number }}</strong> · Net: <strong class="text-terracotta">₹{{ b_net|format_number }}</strong></p>
+              {% if b.message %}<p class="text-[11px] text-charcoal/60 whitespace-pre-line">{{ b.message }}</p>{% endif %}
+            </div>
+            {% if b.status == 'pending' %}
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <form method="POST" action="{{ url_for('taxis.respond_booking', booking_id=b.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="accept">
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-pine text-white text-xs font-bold hover:bg-charcoal cursor-pointer">Accept</button>
+              </form>
+              <form method="POST" action="{{ url_for('taxis.respond_booking', booking_id=b.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="decline">
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-terracotta/10 text-terracotta hover:bg-terracotta hover:text-white text-xs font-bold cursor-pointer">Decline</button>
+              </form>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-xs text-charcoal/60">No ride requests yet.</p>
+        {% endif %}
+      </div>
+
+      <!-- Booked Calendar -->
+      <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-6"
+           x-data="taxiBookedCalendar({{ booked_calendar_json | safe }})">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-serif text-xl font-bold text-charcoal">Booked Calendar</h2>
+          <div class="flex items-center gap-2 text-xs">
+            <button type="button" @click="prevMonth()" class="px-2.5 py-1 rounded-lg border border-stone/60 cursor-pointer">&larr;</button>
+            <span class="font-bold min-w-[120px] text-center" x-text="monthLabel()"></span>
+            <button type="button" @click="nextMonth()" class="px-2.5 py-1 rounded-lg border border-stone/60 cursor-pointer">&rarr;</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-charcoal/50 uppercase mb-1.5">
+          <div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div>
+        </div>
+        <div class="grid grid-cols-7 gap-1">
+          <template x-for="(cell, idx) in cells()" :key="idx">
+            <div class="min-h-[54px] rounded-xl p-1.5 border text-left"
+                 :class="cell.empty ? 'border-transparent' : (cell.bookings.length ? 'bg-pine text-white border-pine' : 'bg-ivory/60 border-stone/40 text-charcoal')">
+              <template x-if="!cell.empty">
+                <div>
+                  <span class="text-[11px] font-bold" x-text="cell.day"></span>
+                  <template x-for="b in cell.bookings" :key="b.booking_id">
+                    <div class="text-[9px] truncate bg-white/15 rounded px-1 mt-0.5" x-text="'#' + b.booking_id + ' ' + b.traveler"></div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function taxiBookedCalendar(bookedMap) {
+    const now = new Date();
+    return {
+      bookedMap: bookedMap || {},
+      year: now.getFullYear(),
+      month: now.getMonth(),
+      monthLabel() { return new Date(this.year, this.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); },
+      prevMonth() { if (this.month === 0) { this.month = 11; this.year--; } else { this.month--; } },
+      nextMonth() { if (this.month === 11) { this.month = 0; this.year++; } else { this.month++; } },
+      cells() {
+        const first = new Date(this.year, this.month, 1).getDay();
+        const total = new Date(this.year, this.month + 1, 0).getDate();
+        const out = [];
+        for (let i = 0; i < first; i++) out.push({ empty: true, bookings: [] });
+        for (let d = 1; d <= total; d++) {
+          const iso = `${this.year}-${String(this.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          out.push({ empty: false, day: d, bookings: this.bookedMap[iso] || [] });
+        }
+        return out;
+      }
+    };
+  }
+</script>
+{% endblock %}

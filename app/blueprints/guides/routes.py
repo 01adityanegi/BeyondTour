@@ -1,10 +1,11 @@
 import json
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from flask import render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
 from app.blueprints.guides import bp
 from app.extensions import db
 from app.models import Guide, Booking, Review, CultureEntry, GuideMessage, User
+from app.payment_utils import compute_payment_breakdown
 
 from app.district_cards import get_guide_location_cards, get_district_search_terms
 
@@ -147,6 +148,15 @@ def book_guide(guide_id):
 
     num_days = max(1, (check_out - check_in).days + 1)
     total_amount = num_days * (guide.daily_rate or 2400)
+    requested_advance = request.form.get('advance_amount', type=int)
+    payment = compute_payment_breakdown(total_amount, requested_advance)
+
+    if not payment['is_valid_advance']:
+        err_msg = f"Advance payment must be between ₹{payment['min_advance']:,} and ₹{payment['max_advance']:,} (50% of total)."
+        if is_ajax:
+            return jsonify({'error': err_msg}), 400
+        flash(err_msg, 'warning')
+        return redirect(url_for('guides.detail', guide_id=guide.id))
 
     # Build structured requirements from checklist
     sections = []
@@ -167,6 +177,9 @@ def book_guide(guide_id):
         check_out=check_out,
         guests=guests,
         total_amount=total_amount,
+        advance_amount=payment['advance_amount'],
+        commission_amount=payment['commission_amount'],
+        net_payout=payment['net_payout'],
         status='pending',
         message=full_message
     )
@@ -193,6 +206,10 @@ def book_guide(guide_id):
             'check_out': check_out.strftime('%b %d, %Y'),
             'num_days': num_days,
             'total_amount': total_amount,
+            'advance_amount': payment['advance_amount'],
+            'remaining_amount': payment['remaining_amount'],
+            'commission_amount': payment['commission_amount'],
+            'net_payout': payment['net_payout'],
             'experiences': experiences,
             'destinations': destinations,
             'message': f"Your request has been forwarded directly to {guide.name}. Reference ID: #{booking.id}."
@@ -211,13 +228,19 @@ def _build_booking_inbox_message(booking, num_days: int, details: str) -> str:
     )
     days_label = f"{num_days} day{'s' if num_days != 1 else ''}"
     guests_label = f"{booking.guests} traveler{'s' if booking.guests != 1 else ''}"
-    total_str = f"₹{booking.total_amount:,}" if booking.total_amount is not None else "TBD"
+    total = booking.total_amount or 0
+    total_str = f"₹{total:,}" if total else "TBD"
+    adv = booking.advance_amount or 0
+    comm = booking.commission_amount if booking.commission_amount is not None else int(round(total * 0.10))
+    net = booking.net_payout if booking.net_payout is not None else max(0, total - comm)
 
     header = (
         f"📅 New Booking Request (#{booking.id})\n"
         f"Dates: {date_range} ({days_label})\n"
         f"Group Size: {guests_label}\n"
-        f"Estimated Total: {total_str}"
+        f"Estimated Total: {total_str}\n"
+        f"Advance Paid: ₹{adv:,} · Balance Due: ₹{max(0, total - adv):,}\n"
+        f"BeyondTour Commission (10%): ₹{comm:,} · Your Net Payout: ₹{net:,}"
     )
     return f"{header}\n\n{details}" if details else header
 
@@ -344,6 +367,7 @@ def guide_inbox():
 
         active_traveler = User.query.get(active_traveler_id) if active_traveler_id else None
         active_messages = []
+        active_bookings = []
         if active_traveler:
             unread = GuideMessage.query.filter_by(
                 guide_id=guide_profile.id,
@@ -359,6 +383,34 @@ def guide_inbox():
                 guide_id=guide_profile.id,
                 traveler_id=active_traveler.id
             ).order_by(GuideMessage.created_at.asc()).all()
+            active_bookings = Booking.query.filter_by(
+                target_type='guide',
+                target_id=guide_profile.id,
+                user_id=active_traveler.id
+            ).order_by(Booking.created_at.desc()).all()
+
+        confirmed_bookings = Booking.query.filter_by(
+            target_type='guide',
+            target_id=guide_profile.id,
+            status='confirmed'
+        ).order_by(Booking.check_in.asc()).all()
+
+        booked_calendar = {}
+        for cb in confirmed_bookings:
+            if cb.check_in:
+                end_d = cb.check_out if (cb.check_out and cb.check_out >= cb.check_in) else cb.check_in
+                cur_d = cb.check_in
+                traveler_name = cb.user.name if cb.user else f"Traveler #{cb.user_id}"
+                while cur_d <= end_d:
+                    iso = cur_d.isoformat()
+                    booked_calendar.setdefault(iso, []).append({
+                        'booking_id': cb.id,
+                        'traveler': traveler_name,
+                        'guests': cb.guests or 1,
+                        'total': cb.total_amount or 0,
+                        'advance': cb.advance_amount or 0,
+                    })
+                    cur_d += timedelta(days=1)
 
         return render_template(
             'guides/inbox.html',
@@ -367,6 +419,9 @@ def guide_inbox():
             threads=threads,
             active_traveler=active_traveler,
             active_messages=active_messages,
+            active_bookings=active_bookings,
+            confirmed_bookings=confirmed_bookings,
+            booked_calendar_json=json.dumps(booked_calendar),
             title='Guide Messages Inbox — Beyond Tour'
         )
 
@@ -389,3 +444,55 @@ def guide_inbox():
         guide_threads=list(guide_threads_map.values()),
         title='My Guide Messages — Beyond Tour'
     )
+
+
+@bp.route('/booking/<int:booking_id>/respond', methods=['POST'])
+@login_required
+def respond_booking(booking_id):
+    """Allow a guide to accept or decline a pending booking inquiry."""
+    booking = Booking.query.get_or_404(booking_id)
+    if booking.target_type != 'guide':
+        flash('Invalid booking type.', 'danger')
+        return redirect(url_for('guides.guide_inbox'))
+
+    guide_profile = _get_guide_for_user(current_user)
+    if not guide_profile or (booking.target_id != guide_profile.id and current_user.role != 'admin'):
+        flash('You are not authorized to respond to this booking.', 'danger')
+        return redirect(url_for('guides.guide_inbox'))
+
+    action = (request.form.get('action') or '').strip().lower()
+    if action not in ('accept', 'decline'):
+        flash('Invalid action.', 'warning')
+        return redirect(url_for('guides.guide_inbox', traveler_id=booking.user_id))
+
+    if action == 'accept':
+        booking.status = 'confirmed'
+        date_range = (
+            f"{booking.check_in.strftime('%b %d, %Y')} – {booking.check_out.strftime('%b %d, %Y')}"
+            if booking.check_out and booking.check_out != booking.check_in
+            else booking.check_in.strftime('%b %d, %Y')
+        )
+        auto_text = (
+            f"✅ Booking #{booking.id} Accepted!\n"
+            f"Your trip dates ({date_range}) are now confirmed and added to {guide_profile.name}'s booked calendar."
+        )
+        flash(f'Booking #{booking.id} accepted and added to your booked calendar.', 'success')
+    else:
+        booking.status = 'declined'
+        auto_text = (
+            f"❌ Booking #{booking.id} Declined.\n"
+            f"{guide_profile.name} is unavailable for the requested dates. Please feel free to message for alternate dates."
+        )
+        flash(f'Booking #{booking.id} declined.', 'info')
+
+    reply_msg = GuideMessage(
+        guide_id=guide_profile.id,
+        traveler_id=booking.user_id,
+        sender_id=current_user.id,
+        sender_role='guide',
+        message=auto_text,
+        is_read=False
+    )
+    db.session.add(reply_msg)
+    db.session.commit()
+    return redirect(url_for('guides.guide_inbox', traveler_id=booking.user_id))

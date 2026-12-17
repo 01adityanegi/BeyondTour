@@ -20,11 +20,19 @@
       </p>
     </div>
 
+    {% if is_guide_mode %}
+    <a href="{{ url_for('business_dashboard.index') }}"
+       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface border border-stone/70 text-xs font-bold text-charcoal hover:text-terracotta hover:border-terracotta transition-colors self-start sm:self-auto">
+      <i data-lucide="briefcase" class="w-4 h-4 text-terracotta"></i>
+      <span>My Guide Profile</span>
+    </a>
+    {% else %}
     <a href="{{ url_for('guides.index') }}"
        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface border border-stone/70 text-xs font-bold text-charcoal hover:text-terracotta hover:border-terracotta transition-colors self-start sm:self-auto">
       <i data-lucide="compass" class="w-4 h-4 text-terracotta"></i>
       <span>Browse Local Guides</span>
     </a>
+    {% endif %}
   </div>
 
   {% if is_guide_mode %}
@@ -72,6 +80,63 @@
         </div>
         <span class="px-3 py-1 rounded-full bg-pine/10 text-pine text-[10px] font-bold uppercase tracking-wider">Site-Only Reply</span>
       </div>
+
+      {% if active_bookings %}
+      <div class="px-6 py-3 bg-ivory/90 border-b border-stone/50 space-y-2.5">
+        {% for b in active_bookings %}
+        <div class="p-3 rounded-2xl bg-surface border border-stone/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-xs space-y-0.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-charcoal">Booking #{{ b.id }}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase
+                {% if b.status == 'confirmed' %}bg-emerald-100 text-emerald-800
+                {% elif b.status == 'declined' or b.status == 'cancelled' %}bg-red-100 text-red-700
+                {% else %}bg-amber-100 text-amber-800{% endif %}">
+                {{ 'Booked' if b.status == 'confirmed' else b.status|capitalize }}
+              </span>
+              <span class="text-charcoal/60">
+                {{ b.check_in.strftime('%d %b %Y') if b.check_in else '' }}{% if b.check_out and b.check_out != b.check_in %} – {{ b.check_out.strftime('%d %b %Y') }}{% endif %}
+                · {{ b.guests or 1 }} traveler{{ 's' if (b.guests or 1) != 1 else '' }}
+              </span>
+            </div>
+            {% set b_total = b.total_amount or 0 %}
+            {% set b_adv = b.advance_amount or 0 %}
+            {% set b_comm = b.commission_amount if b.commission_amount is not none else ((b_total * 0.10)|round|int) %}
+            {% set b_net = b.net_payout if b.net_payout is not none else (b_total - b_comm) %}
+            <p class="text-[11px] text-charcoal/70">
+              Total: <strong class="text-charcoal">₹{{ b_total|format_number }}</strong>
+              · Advance Paid: <strong class="text-pine">₹{{ b_adv|format_number }}</strong>
+              · BeyondTour Fee (10%): <strong>₹{{ b_comm|format_number }}</strong>
+              · Your Payout: <strong class="text-terracotta">₹{{ b_net|format_number }}</strong>
+            </p>
+          </div>
+
+          {% if b.status == 'pending' %}
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <form method="POST" action="{{ url_for('guides.respond_booking', booking_id=b.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="accept">
+              <button type="submit"
+                      class="px-3.5 py-2 rounded-xl bg-pine hover:bg-charcoal text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                <span>Accept</span>
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('guides.respond_booking', booking_id=b.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="decline">
+              <button type="submit"
+                      class="px-3.5 py-2 rounded-xl bg-terracotta/10 hover:bg-terracotta text-terracotta hover:text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                <span>Decline</span>
+              </button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
 
       <div class="p-6 space-y-4 min-h-[340px] max-h-[460px] overflow-y-auto bg-ivory/30">
         {% for m in active_messages %}
@@ -123,6 +188,101 @@
     </div>
 
   </div>
+
+  <!-- GUIDE BOOKED CALENDAR -->
+  <div class="mt-8 bg-surface rounded-3xl border border-stone/60 shadow-card p-6"
+       x-data="guideBookedCalendar({{ booked_calendar_json | safe }})">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+      <div>
+        <h2 class="font-serif text-2xl font-bold text-charcoal">Booked Calendar</h2>
+        <p class="text-xs text-charcoal/60">Accepted bookings automatically appear on your calendar.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" @click="prevMonth()"
+                class="px-3 py-1.5 rounded-xl border border-stone/60 text-xs font-semibold text-charcoal hover:bg-ivory cursor-pointer">
+          &larr; Prev
+        </button>
+        <span class="font-serif font-bold text-sm text-charcoal min-w-[140px] text-center" x-text="monthLabel()"></span>
+        <button type="button" @click="nextMonth()"
+                class="px-3 py-1.5 rounded-xl border border-stone/60 text-xs font-semibold text-charcoal hover:bg-ivory cursor-pointer">
+          Next &rarr;
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-charcoal/50 uppercase mb-2">
+      <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+    </div>
+    <div class="grid grid-cols-7 gap-1.5">
+      <template x-for="(cell, idx) in calendarCells()" :key="idx">
+        <div class="min-h-[68px] rounded-2xl p-2 border text-left transition-colors"
+             :class="cell.empty ? 'border-transparent bg-transparent' : (cell.bookings.length ? 'bg-pine text-white border-pine shadow-xs' : 'bg-ivory/60 border-stone/40 text-charcoal')">
+          <template x-if="!cell.empty">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold" x-text="cell.day"></span>
+                <span x-show="cell.bookings.length" class="text-[9px] uppercase font-bold bg-white/20 px-1.5 py-0.5 rounded-full">Booked</span>
+              </div>
+              <template x-for="b in cell.bookings" :key="b.booking_id">
+                <div class="mt-1 text-[10px] leading-tight truncate bg-white/15 rounded px-1.5 py-0.5"
+                     x-text="'#' + b.booking_id + ' · ' + b.traveler"></div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+
+    {% if confirmed_bookings %}
+    <div class="mt-5 pt-4 border-t border-stone/40">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-charcoal/60 mb-2">Confirmed Trips ({{ confirmed_bookings|length }})</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        {% for cb in confirmed_bookings %}
+        <div class="p-3 rounded-2xl bg-ivory border border-stone/50 text-xs">
+          <div class="flex items-center justify-between font-bold text-charcoal mb-1">
+            <span>#{{ cb.id }} · {{ cb.user.name if cb.user else 'Traveler' }}</span>
+            <span class="text-pine">₹{{ (cb.net_payout or 0)|format_number }} net</span>
+          </div>
+          <p class="text-charcoal/65">{{ cb.check_in.strftime('%d %b') }} – {{ cb.check_out.strftime('%d %b %Y') }} · {{ cb.guests or 1 }} guests</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <script>
+    function guideBookedCalendar(bookedMap) {
+      const now = new Date();
+      return {
+        bookedMap: bookedMap || {},
+        year: now.getFullYear(),
+        month: now.getMonth(),
+        monthLabel() {
+          return new Date(this.year, this.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        },
+        prevMonth() {
+          if (this.month === 0) { this.month = 11; this.year--; } else { this.month--; }
+        },
+        nextMonth() {
+          if (this.month === 11) { this.month = 0; this.year++; } else { this.month++; }
+        },
+        calendarCells() {
+          const firstDay = new Date(this.year, this.month, 1).getDay();
+          const daysInMonth = new Date(this.year, this.month + 1, 0).getDate();
+          const cells = [];
+          for (let i = 0; i < firstDay; i++) cells.push({ empty: true, bookings: [] });
+          for (let d = 1; d <= daysInMonth; d++) {
+            const mm = String(this.month + 1).padStart(2, '0');
+            const dd = String(d).padStart(2, '0');
+            const iso = `${this.year}-${mm}-${dd}`;
+            cells.push({ empty: false, day: d, iso, bookings: this.bookedMap[iso] || [] });
+          }
+          return cells;
+        }
+      };
+    }
+  </script>
 
   {% else %}
   <!-- TRAVELER CONVERSATIONS VIEW -->

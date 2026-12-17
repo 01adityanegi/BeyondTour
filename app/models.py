@@ -23,7 +23,7 @@ class User(BaseModel, UserMixin):
     name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(200), unique=True, nullable=False)
     password_hash = db.Column(db.String(256))
-    role = db.Column(db.String(30), default='tourist')  # tourist | hotel_owner | local_business | guide | business | admin
+    role = db.Column(db.String(30), default='tourist')  # tourist | hotel_owner | local_business | guide | taxi_driver | business | admin
     auth_provider = db.Column(db.String(20), default='local')
     avatar_url = db.Column(db.String(500))
     email_verified = db.Column(db.Boolean, default=False)
@@ -348,15 +348,48 @@ class Booking(BaseModel):
     __tablename__ = 'bookings'
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
-    target_type = db.Column(db.String(20))  # hotel | guide
+    target_type = db.Column(db.String(20))  # hotel | guide | taxi
     target_id = db.Column(db.Integer)
     check_in = db.Column(db.Date)
     check_out = db.Column(db.Date)
     guests = db.Column(db.Integer, default=1)
     total_amount = db.Column(db.Integer)
-    status = db.Column(db.String(20), default='pending')  # pending | confirmed | cancelled
+    advance_amount = db.Column(db.Integer, default=0)       # Min ₹500, Max 50% of total_amount
+    commission_amount = db.Column(db.Integer, default=0)    # 10% BeyondTour platform fee
+    net_payout = db.Column(db.Integer, default=0)           # 90% payout to provider
+    status = db.Column(db.String(20), default='pending')    # pending | confirmed | declined | cancelled
     message = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+
+
+# ---------------------------------------------------------------------------
+# Taxi Drivers (Mountain Cabs, SUVs & Local Transfers)
+# ---------------------------------------------------------------------------
+class TaxiDriver(BaseModel):
+    __tablename__ = 'taxi_drivers'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    vehicle_type = db.Column(db.String(50), default='SUV')  # Sedan | SUV | 4x4 | Tempo Traveller
+    vehicle_model = db.Column(db.String(120), default='Mahindra Bolero / Innova')
+    vehicle_number = db.Column(db.String(30))
+    seating_capacity = db.Column(db.Integer, default=6)
+    region = db.Column(db.String(20), default='kumaon')  # kumaon | garhwal
+    district = db.Column(db.String(100), default='Nainital')
+    routes_covered = db.Column(db.Text)  # Comma-separated or JSON routes
+    rate_per_day = db.Column(db.Integer, default=2800)
+    rate_per_km = db.Column(db.Integer, default=18)
+    phone = db.Column(db.String(30))
+    bio = db.Column(db.Text)
+    profile_image = db.Column(db.String(500))
+    verified = db.Column(db.Boolean, default=False)
+    is_available = db.Column(db.Boolean, default=True)
+    status = db.Column(db.String(30), default='live')  # live | pending
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id])
 
 
 # ---------------------------------------------------------------------------

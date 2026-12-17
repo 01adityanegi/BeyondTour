@@ -1,0 +1,193 @@
+{% extends '_base.html' %}
+{% block title %}{{ title or 'Mountain Taxis — Beyond Tour' }}{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10"
+     x-data="{
+       modalOpen: false,
+       taxi: { id: null, name: '', rate: 2800, model: '' },
+       startDate: '',
+       endDate: '',
+       guests: 2,
+       advanceAmount: 500,
+       days() {
+         if (!this.startDate) return 1;
+         const s = new Date(this.startDate);
+         const e = this.endDate ? new Date(this.endDate) : s;
+         return Math.max(1, Math.round(Math.max(0, e - s) / 86400000) + 1);
+       },
+       total() { return this.days() * (Number(this.taxi.rate) || 2800); },
+       minAdv() { return Math.min(500, this.total()); },
+       maxAdv() { return Math.max(this.minAdv(), Math.floor(this.total() * 0.5)); },
+       syncAdv() {
+         let v = Number(this.advanceAmount) || this.minAdv();
+         if (v < this.minAdv()) v = this.minAdv();
+         if (v > this.maxAdv()) v = this.maxAdv();
+         this.advanceAmount = v;
+       },
+       openBooking(t) {
+         this.taxi = t;
+         const tom = new Date(); tom.setDate(tom.getDate() + 1);
+         this.startDate = tom.toISOString().split('T')[0];
+         this.endDate = this.startDate;
+         this.syncAdv();
+         this.modalOpen = true;
+       }
+     }">
+
+  <!-- Header -->
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+    <div>
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pine/10 text-pine text-xs font-bold uppercase tracking-wider mb-2">
+        <i data-lucide="car" class="w-3.5 h-3.5"></i> Verified Mountain Cabs
+      </span>
+      <h1 class="font-serif text-3xl sm:text-4xl font-bold text-charcoal">Uttarakhand Taxi &amp; Cab Drivers</h1>
+      <p class="text-sm text-charcoal/65 mt-1 max-w-2xl">Book experienced local hill drivers directly on Beyond Tour. Pay a flexible advance (min ₹500, up to 50%) with transparent 10% platform protection.</p>
+    </div>
+
+    <form method="GET" action="{{ url_for('taxis.index') }}" class="flex flex-wrap items-center gap-2">
+      <select name="district" class="px-3 py-2 rounded-xl border border-stone/60 bg-surface text-xs text-charcoal">
+        <option value="">All Districts</option>
+        {% for d in districts %}
+        <option value="{{ d }}" {{ 'selected' if active_district == d else '' }}>{{ d }}</option>
+        {% endfor %}
+      </select>
+      <select name="vehicle_type" class="px-3 py-2 rounded-xl border border-stone/60 bg-surface text-xs text-charcoal">
+        <option value="">All Vehicles</option>
+        {% for vt in ['Sedan', 'SUV', '4x4', 'Tempo Traveller'] %}
+        <option value="{{ vt }}" {{ 'selected' if active_vehicle_type == vt else '' }}>{{ vt }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="px-4 py-2 rounded-xl bg-pine text-white text-xs font-bold hover:bg-charcoal transition-colors cursor-pointer">Filter</button>
+    </form>
+  </div>
+
+  <!-- Taxi Cards -->
+  {% if taxis %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for t in taxis %}
+    <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-6 flex flex-col justify-between">
+      <div>
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="font-serif text-xl font-bold text-charcoal">{{ t.name }}</h2>
+              {% if t.verified %}
+              <span class="px-2 py-0.5 rounded-full bg-sage/15 text-sage text-[10px] font-bold">Verified</span>
+              {% endif %}
+            </div>
+            <p class="text-xs text-charcoal/65">{{ t.vehicle_model }} · {{ t.vehicle_type }} ({{ t.seating_capacity }} seats)</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-bold {{ 'bg-emerald-100 text-emerald-800' if t.is_available else 'bg-stone/30 text-charcoal/60' }}">
+            {{ 'Available' if t.is_available else 'Busy' }}
+          </span>
+        </div>
+
+        <div class="space-y-1.5 text-xs text-charcoal/75 mb-4">
+          <p><strong class="text-charcoal">Base District:</strong> {{ t.district }} ({{ (t.region or 'kumaon')|capitalize }})</p>
+          {% if t.routes_covered %}
+          <p><strong class="text-charcoal">Routes:</strong> {{ t.routes_covered }}</p>
+          {% endif %}
+          {% if t.bio %}
+          <p class="text-charcoal/65 line-clamp-2 pt-1">{{ t.bio }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-stone/40 flex items-center justify-between gap-3">
+        <div>
+          <span class="font-serif text-lg font-bold text-terracotta">₹{{ (t.rate_per_day or 2800)|format_number }}</span>
+          <span class="text-[11px] text-charcoal/55">/day · ₹{{ t.rate_per_km or 18 }}/km</span>
+        </div>
+        {% if current_user.is_authenticated %}
+        <button type="button"
+                @click="openBooking({ id: {{ t.id }}, name: {{ t.name|tojson }}, rate: {{ t.rate_per_day or 2800 }}, model: {{ (t.vehicle_model or t.vehicle_type)|tojson }} })"
+                class="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold transition-colors cursor-pointer">
+          Book Taxi
+        </button>
+        {% else %}
+        <a href="{{ url_for('auth.login') }}"
+           class="px-4 py-2 rounded-xl bg-pine text-white text-xs font-bold hover:bg-charcoal transition-colors">
+          Sign in to Book
+        </a>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-surface rounded-3xl border border-stone/60 p-12 text-center">
+    <p class="text-sm text-charcoal/65">No taxi drivers match your filter right now.</p>
+  </div>
+  {% endif %}
+
+  <!-- Booking Modal -->
+  <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal/60 backdrop-blur-xs">
+    <div @click.outside="modalOpen = false" class="bg-surface rounded-3xl border border-stone/60 shadow-2xl max-w-lg w-full p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="font-serif text-xl font-bold text-charcoal" x-text="'Book ' + taxi.name"></h3>
+          <p class="text-xs text-charcoal/60" x-text="taxi.model"></p>
+        </div>
+        <button type="button" @click="modalOpen = false" class="p-1.5 rounded-full hover:bg-ivory text-charcoal/60 cursor-pointer">&times;</button>
+      </div>
+
+      <form method="POST" :action="'/taxis/' + taxi.id + '/book'" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-charcoal mb-1">Pickup Date *</label>
+            <input type="date" name="start_date" x-model="startDate" @change="syncAdv()" required
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-charcoal mb-1">Return Date</label>
+            <input type="date" name="end_date" x-model="endDate" @change="syncAdv()"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-charcoal mb-1">Passengers</label>
+            <input type="number" name="guests" min="1" max="14" x-model="guests"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-charcoal mb-1">Pickup &amp; Drop Route</label>
+            <input type="text" name="pickup_drop" placeholder="e.g. Kathgodam to Kasar Devi"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-charcoal mb-1">Notes for Driver</label>
+          <textarea name="message" rows="2" placeholder="Train/flight arrival time, luggage details..."
+                    class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory resize-none"></textarea>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-ivory border border-stone/50 space-y-2 text-xs">
+          <div class="flex justify-between font-bold">
+            <span x-text="days() + ' Day(s) Estimated Fare'"></span>
+            <span class="text-terracotta" x-text="'₹' + total().toLocaleString('en-IN')"></span>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-stone/30">
+            <label class="font-semibold text-charcoal">Advance (Min ₹500 · Max 50%)</label>
+            <input type="number" name="advance_amount" x-model.number="advanceAmount" :min="minAdv()" :max="maxAdv()" @blur="syncAdv()"
+                   class="w-24 px-2 py-1 rounded-lg border border-stone/60 bg-surface text-right font-bold text-pine">
+          </div>
+          <input type="range" :min="minAdv()" :max="maxAdv()" step="50" x-model.number="advanceAmount" class="w-full accent-terracotta">
+          <div class="flex justify-between text-[11px] text-charcoal/65">
+            <span x-text="'Balance on trip: ₹' + Math.max(0, total() - (Number(advanceAmount) || 0)).toLocaleString('en-IN')"></span>
+            <span x-text="'BeyondTour fee (10%): ₹' + Math.round(total() * 0.10).toLocaleString('en-IN')"></span>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="modalOpen = false" class="px-4 py-2 rounded-xl border border-stone/60 text-xs font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold cursor-pointer">Confirm Taxi Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
