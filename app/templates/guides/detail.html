@@ -369,11 +369,11 @@
 
           <div class="flex items-center gap-2 mb-3 text-[11px] font-semibold">
             <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800" x-text="freeCountInMonth() + ' days free'"></span>
-            <span class="px-2.5 py-0.5 rounded-full bg-stone/30 text-charcoal/70" x-text="bookedCountInMonth() + ' days booked'"></span>
+            <span class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800" x-text="bookedCountInMonth() + ' days booked'"></span>
           </div>
 
           <p class="text-xs text-charcoal/60 mb-4 font-light">
-            Booked dates are greyed out. Click an available date to initiate your booking request.
+            Booked dates are highlighted in red. Click an available date to initiate your booking request.
           </p>
 
           <!-- Calendar Days Grid -->
@@ -396,7 +396,7 @@
                           @click="selectDay(cell)"
                           :disabled="cell.booked"
                           :class="cell.booked
-                            ? 'bg-stone/30 text-charcoal/40 cursor-not-allowed line-through'
+                            ? 'bg-red-100 text-red-700 border border-red-300 font-semibold cursor-not-allowed line-through'
                             : (selectedIso === cell.iso ? 'bg-terracotta text-white font-bold shadow-sm' : 'bg-ivory hover:bg-stone/50 text-charcoal font-medium cursor-pointer')"
                           class="w-full py-2 rounded-lg text-xs transition-colors flex items-center justify-center"
                           x-text="cell.day">
@@ -413,7 +413,7 @@
               <span>Available</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <span class="w-3 h-3 rounded-full bg-stone/50"></span>
+              <span class="w-3 h-3 rounded-full bg-red-400 border border-red-500"></span>
               <span>Booked</span>
             </div>
             <div class="flex items-center gap-1.5">
