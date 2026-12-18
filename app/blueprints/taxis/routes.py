@@ -15,11 +15,62 @@ def _get_taxi_for_user(user):
     return taxi
 
 
+LOCATION_ALIASES = {
+    'jagwashar': 'jageshwar',
+    'jageswar': 'jageshwar',
+    'alomra': 'almora',
+    'nanital': 'nainital',
+    'dehli': 'delhi',
+    'new delhi': 'delhi',
+    'haldwani': 'kathgodam',
+}
+
+# Approximate hill-road distances (km, duration) between popular Uttarakhand/NCR hubs
+ROUTE_DISTANCES = {
+    frozenset(['jageshwar', 'almora']): (36, '1 hr 15 min'),
+    frozenset(['jageshwar', 'nainital']): (98, '3 hr 15 min'),
+    frozenset(['jageshwar', 'delhi']): (410, '9 hr 30 min'),
+    frozenset(['jageshwar', 'kathgodam']): (122, '4 hr'),
+    frozenset(['jageshwar', 'kasar devi']): (42, '1 hr 30 min'),
+    frozenset(['jageshwar', 'pithoragarh']): (88, '3 hr'),
+    frozenset(['almora', 'nainital']): (64, '2 hr 15 min'),
+    frozenset(['almora', 'delhi']): (375, '8 hr 45 min'),
+    frozenset(['almora', 'kathgodam']): (88, '3 hr'),
+    frozenset(['almora', 'kausani']): (52, '1 hr 45 min'),
+    frozenset(['nainital', 'delhi']): (315, '7 hr 15 min'),
+    frozenset(['nainital', 'kathgodam']): (35, '1 hr 15 min'),
+    frozenset(['nainital', 'mukteshwar']): (46, '1 hr 45 min'),
+    frozenset(['rishikesh', 'chopta']): (202, '6 hr 30 min'),
+    frozenset(['rishikesh', 'delhi']): (245, '5 hr 30 min'),
+    frozenset(['dehradun', 'delhi']): (255, '5 hr 30 min'),
+}
+
+
+def _norm_place(raw: str) -> str:
+    val = (raw or '').strip().lower()
+    return LOCATION_ALIASES.get(val, val)
+
+
+def _estimate_route(pickup: str, drop: str) -> tuple[int | None, str | None]:
+    p = _norm_place(pickup)
+    d = _norm_place(drop)
+    if not p or not d or p == d:
+        return None, None
+    key = frozenset([p, d])
+    if key in ROUTE_DISTANCES:
+        return ROUTE_DISTANCES[key]
+    if 'delhi' in (p, d):
+        return 360, '8 hr 30 min'
+    return 75, '2 hr 30 min'
+
+
 @bp.route('/')
 def index():
-    """Traveler-facing Uttarakhand Taxi & Mountain Cab directory."""
+    """Rapido / Uber-style Uttarakhand Taxi & Mountain Cab finder."""
     district = request.args.get('district', '').strip()
     vehicle_type = request.args.get('vehicle_type', '').strip()
+    pickup = request.args.get('pickup', '').strip()
+    drop = request.args.get('drop', '').strip()
 
     query = TaxiDriver.query.filter(TaxiDriver.status.in_(['live', 'approved']))
     if district:
@@ -27,15 +78,89 @@ def index():
     if vehicle_type:
         query = query.filter(TaxiDriver.vehicle_type.ilike(vehicle_type))
 
-    taxis = query.order_by(TaxiDriver.verified.desc(), TaxiDriver.id.desc()).all()
+    all_live = query.order_by(TaxiDriver.verified.desc(), TaxiDriver.rating.desc(), TaxiDriver.id.desc()).all()
+
+    p_norm = _norm_place(pickup)
+    d_norm = _norm_place(drop)
+    est_km, est_duration = _estimate_route(pickup, drop)
+
+    taxi_cards = []
+    for t in all_live:
+        hay = f"{t.district or ''} {t.routes_covered or ''} {t.region or ''}".lower()
+        has_pickup = bool(p_norm and p_norm in hay)
+        has_drop = bool(d_norm and d_norm in hay)
+
+        if p_norm and d_norm:
+            if has_pickup and has_drop:
+                match_badge = 'Direct Route Match'
+                score = 3
+            elif has_pickup or has_drop:
+                match_badge = 'Pickup / Corridor Match'
+                score = 2
+            else:
+                continue  # Hide unrelated cabs when user searches a specific route
+        elif p_norm:
+            if not has_pickup:
+                continue
+            match_badge = f'Serves {pickup.title()}'
+            score = 2
+        elif d_norm:
+            if not has_drop:
+                continue
+            match_badge = f'Goes to {drop.title()}'
+            score = 2
+        else:
+            match_badge = 'Verified Hill Cab'
+            score = 1
+
+        route_fare = max(500, est_km * (t.rate_per_km or 18)) if est_km else None
+        routes_list = [r.strip() for r in (t.routes_covered or '').split(',') if r.strip()]
+        features_list = [f.strip() for f in (t.features or 'AC, Roof Carrier, Hill Assist').split(',') if f.strip()]
+
+        taxi_cards.append({
+            'taxi': t,
+            'score': score,
+            'match_badge': match_badge,
+            'est_km': est_km,
+            'est_duration': est_duration,
+            'route_fare': route_fare,
+            'routes_list': routes_list,
+            'features_list': features_list,
+        })
+
+    # Fallback: if strict route filter matched 0, show all available regional cabs with a notice
+    fallback_mode = False
+    if (p_norm or d_norm) and not taxi_cards:
+        fallback_mode = True
+        for t in all_live:
+            routes_list = [r.strip() for r in (t.routes_covered or '').split(',') if r.strip()]
+            features_list = [f.strip() for f in (t.features or 'AC, Roof Carrier, Hill Assist').split(',') if f.strip()]
+            taxi_cards.append({
+                'taxi': t,
+                'score': 0,
+                'match_badge': 'Regional Hill Cab (Custom Route)',
+                'est_km': est_km,
+                'est_duration': est_duration,
+                'route_fare': max(500, est_km * (t.rate_per_km or 18)) if est_km else None,
+                'routes_list': routes_list,
+                'features_list': features_list,
+            })
+
+    taxi_cards.sort(key=lambda c: (c['score'], c['taxi'].rating or 4.8), reverse=True)
     districts = sorted({t.district for t in TaxiDriver.query.filter(TaxiDriver.status.in_(['live', 'approved'])).all() if t.district})
+
     return render_template(
         'taxis/index.html',
-        taxis=taxis,
+        taxi_cards=taxi_cards,
         districts=districts,
         active_district=district,
         active_vehicle_type=vehicle_type,
-        title='Mountain Taxis & Local Drivers — Beyond Tour'
+        pickup=pickup,
+        drop=drop,
+        est_km=est_km,
+        est_duration=est_duration,
+        fallback_mode=fallback_mode,
+        title='Book Mountain Taxis & Local Cabs — Beyond Tour'
     )
 
 

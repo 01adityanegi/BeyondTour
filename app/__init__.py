@@ -196,6 +196,11 @@ def _ensure_sqlite_columns():
                 ('featured', 'BOOLEAN DEFAULT 0'),
                 ('verification_status', "VARCHAR(20) DEFAULT 'pending'"),
                 ('rejection_reason', 'TEXT'),
+                ('years_experience', 'INTEGER DEFAULT 5'),
+                ('languages', "VARCHAR(150) DEFAULT 'Hindi, English'"),
+                ('rating', 'FLOAT DEFAULT 4.8'),
+                ('trips_completed', 'INTEGER DEFAULT 25'),
+                ('features', "VARCHAR(200) DEFAULT 'AC, Roof Carrier, Hill Assist'"),
             ],
             'audit_logs': [
                 ('reason', 'TEXT'),

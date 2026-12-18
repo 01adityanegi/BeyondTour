@@ -388,6 +388,11 @@ class TaxiDriver(BaseModel):
     routes_covered = db.Column(db.Text)  # Comma-separated or JSON routes
     rate_per_day = db.Column(db.Integer, default=2800)
     rate_per_km = db.Column(db.Integer, default=18)
+    years_experience = db.Column(db.Integer, default=5)
+    languages = db.Column(db.String(150), default='Hindi, English')
+    rating = db.Column(db.Float, default=4.8)
+    trips_completed = db.Column(db.Integer, default=25)
+    features = db.Column(db.String(200), default='AC, Roof Carrier, Hill Assist')
     phone = db.Column(db.String(30))
     bio = db.Column(db.Text)
     profile_image = db.Column(db.String(500))
