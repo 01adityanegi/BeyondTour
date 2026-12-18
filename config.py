@@ -1,4 +1,5 @@
 import os
+import shutil
 from datetime import timedelta
 from dotenv import load_dotenv
 
@@ -6,13 +7,24 @@ load_dotenv()
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
+
+def _default_db_uri() -> str:
+    env_uri = os.environ.get('DATABASE_URL')
+    if env_uri:
+        return env_uri
+    local_db = os.path.join(BASE_DIR, 'beyond_tour.db')
+    if os.environ.get('VERCEL'):
+        tmp_db = '/tmp/beyond_tour.db'
+        if not os.path.exists(tmp_db) and os.path.exists(local_db):
+            shutil.copy2(local_db, tmp_db)
+        return 'sqlite:///' + tmp_db
+    return 'sqlite:///' + local_db
+
+
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'beyond-tour-sih-secret-dev-key-2024')
     
-    SQLALCHEMY_DATABASE_URI = os.environ.get(
-        'DATABASE_URL',
-        'sqlite:///' + os.path.join(BASE_DIR, 'beyond_tour.db')
-    )
+    SQLALCHEMY_DATABASE_URI = _default_db_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     WTF_CSRF_ENABLED = True
 

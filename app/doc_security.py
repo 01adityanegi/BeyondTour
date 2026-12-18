@@ -17,7 +17,10 @@ MAX_DOC_BYTES = 5 * 1024 * 1024  # 5 MB
 
 def get_private_doc_dir() -> str:
     """Return private storage directory outside static/ so files are never publicly served."""
-    doc_dir = os.path.join(current_app.instance_path, 'private_docs')
+    if os.environ.get('VERCEL'):
+        doc_dir = '/tmp/private_docs'
+    else:
+        doc_dir = os.path.join(current_app.instance_path, 'private_docs')
     os.makedirs(doc_dir, exist_ok=True)
     return doc_dir
 
