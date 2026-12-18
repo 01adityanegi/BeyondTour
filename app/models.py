@@ -211,7 +211,6 @@ class Guide(BaseModel):
     district = db.Column(db.String(100))
     districts_served = db.Column(db.String(200))
     profile_image = db.Column(db.String(500))
-    vehicle_image = db.Column(db.String(500))
     gallery_images = db.Column(db.Text)  # JSON array of URLs
     availability_dates = db.Column(db.Text)  # JSON array of booked ISO dates
     rating = db.Column(db.Float, default=0.0)
