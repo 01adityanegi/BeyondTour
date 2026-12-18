@@ -992,6 +992,36 @@ def users():
     )
 
 
+# ---------------------------------------------------------------------------
+# 6. Dedicated Taxi Drivers Management Section
+# ---------------------------------------------------------------------------
+@bp.route('/drivers')
+def drivers():
+    status_filter = request.args.get('status', 'all').strip()
+    q = request.args.get('q', '').strip()
+    query = TaxiDriver.query
+    if status_filter != 'all':
+        if status_filter == 'approved':
+            query = query.filter(TaxiDriver.status.in_(['live', 'approved']))
+        else:
+            query = query.filter_by(status=status_filter)
+    if q:
+        query = query.filter(db.or_(
+            TaxiDriver.name.ilike(f'%{q}%'),
+            TaxiDriver.district.ilike(f'%{q}%'),
+            TaxiDriver.vehicle_model.ilike(f'%{q}%'),
+            TaxiDriver.routes_covered.ilike(f'%{q}%'),
+        ))
+    driver_list = query.order_by(TaxiDriver.id.desc()).all()
+    return render_template(
+        'admin/drivers.html',
+        drivers=driver_list,
+        status_filter=status_filter,
+        query=q,
+        title='Taxi Drivers Management — Admin'
+    )
+
+
 @bp.route('/users/<int:user_id>/toggle-suspend', methods=['POST'])
 @limiter.limit("60 per minute")
 def user_toggle_suspend(user_id):

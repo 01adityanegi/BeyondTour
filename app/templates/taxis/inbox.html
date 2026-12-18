@@ -1,0 +1,116 @@
+{% extends '_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+    <div>
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pine/10 text-pine text-[11px] font-bold uppercase tracking-wider mb-2">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> On-Site Messaging · Beyond Tour
+      </span>
+      <h1 class="font-serif text-3xl font-bold text-charcoal">
+        {{ 'Taxi Driver Messages Inbox' if is_driver_mode else 'My Taxi Conversations' }}
+      </h1>
+      <p class="text-xs text-charcoal/65 mt-1">
+        {{ 'View traveler ride inquiries and reply directly on Beyond Tour.' if is_driver_mode else 'Chat with verified mountain cab drivers directly on Beyond Tour.' }}
+      </p>
+    </div>
+    {% if is_driver_mode %}
+    <a href="{{ url_for('taxis.driver_dashboard') }}"
+       class="px-4 py-2.5 rounded-xl bg-surface border border-stone/70 text-xs font-bold text-charcoal hover:border-terracotta self-start sm:self-auto">
+      &larr; Taxi Hub &amp; Calendar
+    </a>
+    {% else %}
+    <a href="{{ url_for('taxis.index') }}"
+       class="px-4 py-2.5 rounded-xl bg-surface border border-stone/70 text-xs font-bold text-charcoal hover:border-terracotta self-start sm:self-auto">
+      Browse Mountain Taxis
+    </a>
+    {% endif %}
+  </div>
+
+  {% if is_driver_mode %}
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-4 bg-surface rounded-3xl border border-stone/60 shadow-card overflow-hidden">
+      <div class="px-5 py-4 bg-ivory/60 border-b border-stone/50 flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-charcoal/70">Traveler Threads</span>
+        <span class="text-xs font-bold text-terracotta">{{ threads|length }}</span>
+      </div>
+      {% if threads %}
+      <div class="divide-y divide-stone/40 max-h-[520px] overflow-y-auto">
+        {% for t in threads %}
+        <a href="{{ url_for('taxis.taxi_inbox', traveler_id=t.traveler.id) }}"
+           class="block p-4 {{ 'bg-terracotta/10 border-l-4 border-terracotta' if active_traveler and active_traveler.id == t.traveler.id else 'hover:bg-ivory/70' }}">
+          <div class="flex justify-between items-center mb-1">
+            <span class="font-serif font-bold text-sm text-charcoal">{{ t.traveler.name }}</span>
+            {% if t.unread_count > 0 %}<span class="px-2 py-0.5 rounded-full bg-terracotta text-white text-[10px] font-bold">{{ t.unread_count }} new</span>{% endif %}
+          </div>
+          <p class="text-xs text-charcoal/65 line-clamp-1">{{ t.last_message.message }}</p>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-8 text-center text-xs text-charcoal/60">No traveler messages yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="lg:col-span-8 bg-surface rounded-3xl border border-stone/60 shadow-card overflow-hidden flex flex-col">
+      {% if active_traveler %}
+      <div class="px-6 py-4 bg-ivory/60 border-b border-stone/50 flex items-center justify-between">
+        <div>
+          <h2 class="font-serif text-lg font-bold text-charcoal">{{ active_traveler.name }}</h2>
+          <p class="text-[11px] text-charcoal/60">{{ active_traveler.home_city or 'Traveler on Beyond Tour' }}</p>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-pine/10 text-pine text-[10px] font-bold uppercase">On-Site Reply</span>
+      </div>
+      <div class="p-6 space-y-4 min-h-[320px] max-h-[440px] overflow-y-auto bg-ivory/30">
+        {% for m in active_messages %}
+          {% if m.sender_role == 'driver' %}
+          <div class="flex justify-end">
+            <div class="max-w-[80%] bg-pine text-white rounded-2xl rounded-br-sm px-4 py-3 text-sm">
+              <div class="text-[10px] text-white/75 mb-1">You ({{ taxi.name }}) · {{ m.created_at.strftime('%d %b, %I:%M %p') }}</div>
+              <p class="whitespace-pre-line">{{ m.message }}</p>
+            </div>
+          </div>
+          {% else %}
+          <div class="flex justify-start">
+            <div class="max-w-[80%] bg-surface border border-stone/60 text-charcoal rounded-2xl rounded-bl-sm px-4 py-3 text-sm">
+              <div class="text-[10px] text-charcoal/55 mb-1">{{ active_traveler.name }} · {{ m.created_at.strftime('%d %b, %I:%M %p') }}</div>
+              <p class="whitespace-pre-line">{{ m.message }}</p>
+            </div>
+          </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      <form method="POST" action="{{ url_for('taxis.taxi_inbox') }}" class="p-4 sm:p-5 bg-surface border-t border-stone/50 flex flex-col sm:flex-row gap-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="traveler_id" value="{{ active_traveler.id }}">
+        <textarea name="message" rows="2" required placeholder="Reply to {{ active_traveler.name }}..."
+                  class="flex-1 bg-ivory border border-stone rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-terracotta resize-none"></textarea>
+        <button type="submit" class="px-6 py-3 rounded-2xl bg-pine hover:bg-charcoal text-white text-xs font-bold cursor-pointer">Send Reply</button>
+      </form>
+      {% else %}
+      <div class="p-12 text-center my-auto text-xs text-charcoal/60">Select a traveler conversation to reply.</div>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for dt in driver_threads %}
+    <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-6 flex flex-col justify-between">
+      <div>
+        <h2 class="font-serif font-bold text-lg text-charcoal">{{ dt.taxi.name }}</h2>
+        <p class="text-xs text-charcoal/60 mb-3">{{ dt.taxi.vehicle_model }} · {{ dt.taxi.district }}</p>
+        <p class="text-xs text-charcoal/80 p-3 rounded-2xl bg-ivory border border-stone/50 mb-4 line-clamp-2">{{ dt.last_message.message }}</p>
+      </div>
+      <a href="{{ url_for('taxis.message_taxi', taxi_id=dt.taxi.id) }}"
+         class="w-full py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold text-center">Open Chat</a>
+    </div>
+    {% else %}
+    <div class="col-span-full bg-surface rounded-3xl border border-stone/60 p-12 text-center text-xs text-charcoal/60">
+      No taxi conversations yet.
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

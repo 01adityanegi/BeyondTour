@@ -52,6 +52,7 @@
           {% set nav_items = [
             ('admin.index', 'layout-dashboard', 'Overview & Analytics', 0),
             ('admin.verification', 'shield-check', 'Verification Queue', admin_pending.total if admin_pending else 0),
+            ('admin.drivers', 'car', 'Taxi Drivers', admin_pending.taxis if admin_pending else 0),
             ('admin.listings', 'building-2', 'Listings Management', 0),
             ('admin.destinations', 'map-pin', 'Locations & Destinations', 0),
             ('admin.community', 'message-square-warning', 'Content Moderation', admin_flagged_count or 0),

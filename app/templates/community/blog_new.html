@@ -47,13 +47,23 @@
                     class="w-full p-4 rounded-2xl bg-ivory border border-stone/70 text-sm text-charcoal leading-relaxed focus:outline-none focus:border-terracotta"></textarea>
         </div>
 
-        <!-- Upload Pictures -->
-        <div class="p-4 rounded-2xl bg-ivory border border-stone/60 space-y-2">
+        <!-- Upload Pictures (Drag & Drop or Select) -->
+        <div x-data="{ dragging: false, count: 0 }"
+             @dragover.prevent="dragging = true"
+             @dragleave.prevent="dragging = false"
+             @drop.prevent="dragging = false; $refs.photoInput.files = $event.dataTransfer.files; count = $refs.photoInput.files.length"
+             :class="dragging ? 'border-terracotta bg-terracotta/5' : 'border-stone/70 bg-ivory'"
+             class="p-5 rounded-2xl border-2 border-dashed text-center space-y-2 transition-colors">
+          <div class="w-9 h-9 rounded-xl bg-pine/10 text-pine flex items-center justify-center mx-auto">
+            <i data-lucide="image-plus" class="w-5 h-5"></i>
+          </div>
           <label class="block text-xs font-bold text-charcoal">
-            Upload Photos (Select one or multiple · JPG, PNG, WEBP)
+            Drag &amp; Drop Blog Photos Here, or Select from Folder
           </label>
-          <input type="file" name="photo_files" accept="image/*" multiple
-                 class="w-full text-xs text-charcoal file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-pine file:text-white hover:file:bg-charcoal cursor-pointer">
+          <input x-ref="photoInput" type="file" name="photo_files" accept="image/*" multiple
+                 @change="count = $event.target.files.length"
+                 class="w-full max-w-xs mx-auto text-xs text-charcoal file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-pine file:text-white hover:file:bg-charcoal cursor-pointer">
+          <p x-show="count > 0" x-text="count + ' photo(s) selected'" class="text-xs font-semibold text-emerald-700"></p>
         </div>
 
         <!-- Upload Video or Paste YouTube Link -->

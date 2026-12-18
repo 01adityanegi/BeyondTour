@@ -493,6 +493,25 @@ class GuideMessage(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# In-Site Taxi Driver Messaging (Traveler <-> Driver, strictly on Beyond Tour)
+# ---------------------------------------------------------------------------
+class TaxiMessage(BaseModel):
+    __tablename__ = 'taxi_messages'
+    id = db.Column(db.Integer, primary_key=True)
+    taxi_id = db.Column(db.Integer, db.ForeignKey('taxi_drivers.id'), nullable=False, index=True)
+    traveler_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    sender_role = db.Column(db.String(20), nullable=False)  # traveler | driver
+    message = db.Column(db.Text, nullable=False)
+    is_read = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    taxi = db.relationship('TaxiDriver', backref=db.backref('messages', lazy='dynamic'))
+    traveler = db.relationship('User', foreign_keys=[traveler_id])
+    sender = db.relationship('User', foreign_keys=[sender_id])
+
+
+# ---------------------------------------------------------------------------
 # Site Content (Editable copy strings for non-technical tourism board staff)
 # ---------------------------------------------------------------------------
 class SiteContent(BaseModel):

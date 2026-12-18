@@ -1,10 +1,12 @@
 import json
+import os
 from datetime import datetime, timedelta
-from flask import render_template, request, redirect, url_for, flash, jsonify, abort
+from werkzeug.utils import secure_filename
+from flask import render_template, request, redirect, url_for, flash, jsonify, abort, current_app
 from flask_login import login_required, current_user
 from app.blueprints.taxis import bp
 from app.extensions import db
-from app.models import TaxiDriver, Booking, Review
+from app.models import TaxiDriver, Booking, Review, TaxiMessage, User
 from app.payment_utils import compute_payment_breakdown
 
 
@@ -261,6 +263,24 @@ def book_taxi(taxi_id):
         message='\n'.join(msg_parts) or 'Mountain taxi booking request'
     )
     db.session.add(booking)
+    db.session.flush()
+
+    inbox_msg = TaxiMessage(
+        taxi_id=taxi.id,
+        traveler_id=current_user.id,
+        sender_id=current_user.id,
+        sender_role='traveler',
+        message=(
+            f"🚕 New Ride Request (#{booking.id})\n"
+            f"Dates: {check_in.strftime('%b %d, %Y')} – {check_out.strftime('%b %d, %Y')} ({num_days} day{'s' if num_days != 1 else ''})\n"
+            f"Passengers: {guests}\n"
+            f"Total: ₹{total_amount:,} · Advance: ₹{payment['advance_amount']:,}\n"
+            f"BeyondTour Fee (10%): ₹{payment['commission_amount']:,} · Net: ₹{payment['net_payout']:,}\n\n"
+            f"{booking.message}"
+        ),
+        is_read=False
+    )
+    db.session.add(inbox_msg)
     db.session.commit()
 
     flash(
@@ -371,3 +391,161 @@ def respond_booking(booking_id):
         flash(f'Ride #{booking.id} declined.', 'info')
     db.session.commit()
     return redirect(url_for('taxis.driver_dashboard'))
+
+
+@bp.route('/<int:taxi_id>/message', methods=['GET', 'POST'])
+@login_required
+def message_taxi(taxi_id):
+    """In-site messaging page where travelers message a taxi driver directly on Beyond Tour."""
+    taxi = TaxiDriver.query.get_or_404(taxi_id)
+
+    if request.method == 'POST':
+        msg_text = (request.form.get('message') or '').strip()
+        if not msg_text:
+            flash('Please enter a message before sending.', 'warning')
+            return redirect(url_for('taxis.message_taxi', taxi_id=taxi.id))
+
+        db.session.add(TaxiMessage(
+            taxi_id=taxi.id,
+            traveler_id=current_user.id,
+            sender_id=current_user.id,
+            sender_role='traveler',
+            message=msg_text,
+            is_read=False
+        ))
+        db.session.commit()
+        flash(f'Message sent to {taxi.name} on Beyond Tour.', 'success')
+        return redirect(url_for('taxis.message_taxi', taxi_id=taxi.id))
+
+    unread = TaxiMessage.query.filter_by(
+        taxi_id=taxi.id, traveler_id=current_user.id, sender_role='driver', is_read=False
+    ).all()
+    if unread:
+        for m in unread:
+            m.is_read = True
+        db.session.commit()
+
+    messages = TaxiMessage.query.filter_by(
+        taxi_id=taxi.id, traveler_id=current_user.id
+    ).order_by(TaxiMessage.created_at.asc()).all()
+
+    return render_template(
+        'taxis/message.html',
+        taxi=taxi,
+        messages=messages,
+        title=f'Message {taxi.name} — Beyond Tour'
+    )
+
+
+@bp.route('/inbox', methods=['GET', 'POST'])
+@login_required
+def taxi_inbox():
+    """In-site messaging inbox for Taxi Drivers and Travelers."""
+    taxi_profile = _get_taxi_for_user(current_user)
+    is_driver_mode = (current_user.role == 'taxi_driver') or (taxi_profile is not None)
+
+    if is_driver_mode and taxi_profile:
+        if request.method == 'POST':
+            traveler_id = request.form.get('traveler_id', type=int)
+            reply_text = (request.form.get('message') or '').strip()
+            if not traveler_id or not reply_text:
+                flash('Please select a traveler and enter your reply.', 'warning')
+                return redirect(url_for('taxis.taxi_inbox', traveler_id=traveler_id))
+
+            db.session.add(TaxiMessage(
+                taxi_id=taxi_profile.id,
+                traveler_id=traveler_id,
+                sender_id=current_user.id,
+                sender_role='driver',
+                message=reply_text,
+                is_read=False
+            ))
+            db.session.commit()
+            flash('Reply sent to traveler.', 'success')
+            return redirect(url_for('taxis.taxi_inbox', traveler_id=traveler_id))
+
+        all_msgs = TaxiMessage.query.filter_by(taxi_id=taxi_profile.id).order_by(TaxiMessage.created_at.desc()).all()
+        threads_map = {}
+        for m in all_msgs:
+            if m.traveler_id not in threads_map:
+                threads_map[m.traveler_id] = {'traveler': m.traveler, 'last_message': m, 'unread_count': 0}
+            if m.sender_role == 'traveler' and not m.is_read:
+                threads_map[m.traveler_id]['unread_count'] += 1
+
+        threads = list(threads_map.values())
+        active_traveler_id = request.args.get('traveler_id', type=int)
+        if not active_traveler_id and threads:
+            active_traveler_id = threads[0]['traveler'].id
+
+        active_traveler = User.query.get(active_traveler_id) if active_traveler_id else None
+        active_messages = []
+        if active_traveler:
+            unread = TaxiMessage.query.filter_by(
+                taxi_id=taxi_profile.id, traveler_id=active_traveler.id, sender_role='traveler', is_read=False
+            ).all()
+            if unread:
+                for m in unread:
+                    m.is_read = True
+                db.session.commit()
+            active_messages = TaxiMessage.query.filter_by(
+                taxi_id=taxi_profile.id, traveler_id=active_traveler.id
+            ).order_by(TaxiMessage.created_at.asc()).all()
+
+        return render_template(
+            'taxis/inbox.html',
+            is_driver_mode=True,
+            taxi=taxi_profile,
+            threads=threads,
+            active_traveler=active_traveler,
+            active_messages=active_messages,
+            title='Taxi Driver Messages Inbox — Beyond Tour'
+        )
+
+    my_msgs = TaxiMessage.query.filter_by(traveler_id=current_user.id).order_by(TaxiMessage.created_at.desc()).all()
+    driver_threads_map = {}
+    for m in my_msgs:
+        if m.taxi_id not in driver_threads_map:
+            driver_threads_map[m.taxi_id] = {'taxi': m.taxi, 'last_message': m, 'unread_count': 0}
+        if m.sender_role == 'driver' and not m.is_read:
+            driver_threads_map[m.taxi_id]['unread_count'] += 1
+
+    return render_template(
+        'taxis/inbox.html',
+        is_driver_mode=False,
+        driver_threads=list(driver_threads_map.values()),
+        title='My Taxi Conversations — Beyond Tour'
+    )
+
+
+@bp.route('/upload-photo', methods=['POST'])
+@login_required
+def upload_taxi_photo():
+    """Drag-and-drop / file upload for taxi driver or vehicle photo."""
+    if current_user.role not in ('taxi_driver', 'admin'):
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 403
+    taxi = _get_taxi_for_user(current_user)
+    if not taxi:
+        return jsonify({'success': False, 'error': 'Taxi profile not found'}), 404
+
+    kind = (request.form.get('kind') or 'vehicle').strip()
+    f = request.files.get('file')
+    if not f or not f.filename:
+        return jsonify({'success': False, 'error': 'No file provided'}), 400
+
+    orig = secure_filename(f.filename)
+    ext = orig.rsplit('.', 1)[-1].lower() if '.' in orig else ''
+    if ext not in ('jpg', 'jpeg', 'png', 'webp'):
+        return jsonify({'success': False, 'error': 'Only JPG, PNG, WEBP allowed'}), 400
+
+    upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'taxis')
+    os.makedirs(upload_dir, exist_ok=True)
+    fn = f"taxi_{taxi.id}_{kind}_{int(datetime.utcnow().timestamp())}.{ext}"
+    f.save(os.path.join(upload_dir, fn))
+    url = f"/static/uploads/taxis/{fn}"
+
+    if kind == 'driver':
+        taxi.profile_image = url
+    else:
+        taxi.vehicle_image = url
+    db.session.commit()
+    return jsonify({'success': True, 'url': url, 'kind': kind})

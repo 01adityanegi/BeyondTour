@@ -1,0 +1,97 @@
+{% extends 'admin/_admin_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal">Taxi Drivers &amp; Mountain Cabs</h1>
+      <p class="text-xs text-charcoal/60 mt-0.5">Review driver profiles, vehicle details, routes, and approval status.</p>
+    </div>
+
+    <form method="GET" action="{{ url_for('admin.drivers') }}" class="flex flex-wrap items-center gap-2 text-xs">
+      <input type="search" name="q" value="{{ query }}" placeholder="Search driver, vehicle, route..."
+             class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+      <select name="status" class="px-3 py-2 rounded-xl border border-stone/60 bg-surface">
+        <option value="all" {{ 'selected' if status_filter == 'all' else '' }}>All Statuses</option>
+        <option value="pending" {{ 'selected' if status_filter == 'pending' else '' }}>Pending</option>
+        <option value="approved" {{ 'selected' if status_filter == 'approved' else '' }}>Approved</option>
+        <option value="rejected" {{ 'selected' if status_filter == 'rejected' else '' }}>Rejected</option>
+        <option value="suspended" {{ 'selected' if status_filter == 'suspended' else '' }}>Suspended</option>
+      </select>
+      <button type="submit" class="px-4 py-2 rounded-xl bg-pine text-white font-bold cursor-pointer">Filter</button>
+    </form>
+  </div>
+
+  <div class="bg-surface rounded-2xl border border-stone/60 shadow-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-ivory border-b border-stone/50 text-charcoal/60 uppercase text-[10px] tracking-wider">
+          <tr>
+            <th class="px-4 py-3">Driver</th>
+            <th class="px-4 py-3">Vehicle &amp; Reg</th>
+            <th class="px-4 py-3">Base &amp; Rates</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone/30">
+          {% for d in drivers %}
+          <tr class="hover:bg-ivory/50">
+            <td class="px-4 py-3.5">
+              <div class="flex items-center gap-2.5">
+                {% if d.profile_image %}
+                <img src="{{ d.profile_image }}" alt="{{ d.name }}" class="w-9 h-9 rounded-full object-cover border border-stone/50">
+                {% else %}
+                <div class="w-9 h-9 rounded-full bg-pine text-white font-bold flex items-center justify-center">{{ d.name[0].upper() }}</div>
+                {% endif %}
+                <div>
+                  <div class="font-bold text-charcoal">{{ d.name }}</div>
+                  <div class="text-[11px] text-charcoal/55">{{ d.years_experience or 5 }} yrs exp · ★ {{ '%.1f'|format(d.rating or 4.8) }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-4 py-3.5">
+              <div class="font-semibold text-charcoal">{{ d.vehicle_model }} ({{ d.vehicle_type }})</div>
+              <div class="text-[11px] text-charcoal/55">{{ d.vehicle_number or 'No Reg' }} · {{ d.seating_capacity or 6 }} seats</div>
+            </td>
+            <td class="px-4 py-3.5">
+              <div class="font-semibold text-charcoal">{{ d.district }}</div>
+              <div class="text-[11px] text-charcoal/55">₹{{ d.rate_per_day or 2800 }}/day · ₹{{ d.rate_per_km or 18 }}/km</div>
+            </td>
+            <td class="px-4 py-3.5">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase
+                {% if d.status in ('live', 'approved') %}bg-emerald-100 text-emerald-800
+                {% elif d.status in ('rejected', 'suspended') %}bg-red-100 text-red-700
+                {% else %}bg-amber-100 text-amber-800{% endif %}">
+                {{ 'Approved' if d.status in ('live', 'approved') else d.status }}
+              </span>
+            </td>
+            <td class="px-4 py-3.5 text-right space-x-1 whitespace-nowrap">
+              <a href="{{ url_for('admin.verification', category='taxi', status='all') }}"
+                 class="px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-charcoal font-bold">Docs</a>
+              {% if d.status not in ('live', 'approved') %}
+              <form method="POST" action="{{ url_for('admin.listing_set_status', provider_type='taxi', target_id=d.id) }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="live">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-pine text-white font-bold cursor-pointer">Approve</button>
+              </form>
+              {% endif %}
+              {% if d.status != 'suspended' %}
+              <form method="POST" action="{{ url_for('admin.listing_set_status', provider_type='taxi', target_id=d.id) }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="suspended">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 font-bold cursor-pointer">Suspend</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="px-4 py-10 text-center text-charcoal/55">No taxi drivers found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

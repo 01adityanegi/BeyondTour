@@ -79,7 +79,8 @@
             ] %}
           {% elif current_user.role == 'taxi_driver' %}
             {% set nav_links = [
-              ('taxis.driver_dashboard', 'Taxi Hub & Calendar')
+              ('taxis.driver_dashboard', 'Taxi Hub & Calendar'),
+              ('taxis.taxi_inbox', 'Driver Inbox')
             ] %}
           {% elif current_user.role == 'local_business' %}
             {% set nav_links = [
