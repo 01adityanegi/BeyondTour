@@ -201,6 +201,7 @@ def _ensure_sqlite_columns():
                 ('rating', 'FLOAT DEFAULT 4.8'),
                 ('trips_completed', 'INTEGER DEFAULT 25'),
                 ('features', "VARCHAR(200) DEFAULT 'AC, Roof Carrier, Hill Assist'"),
+                ('vehicle_image', 'VARCHAR(500)'),
             ],
             'audit_logs': [
                 ('reason', 'TEXT'),

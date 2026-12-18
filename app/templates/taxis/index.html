@@ -187,140 +187,136 @@
     </div>
     {% endif %}
 
-    <!-- Rich Driver & Vehicle Profile Cards -->
+    <!-- Rich Driver & Vehicle Profile Cards (Matching Guide Card Design) -->
     {% if taxi_cards %}
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       {% for card in taxi_cards %}
       {% set t = card.taxi %}
-      <article class="bg-surface rounded-3xl border border-stone/60 shadow-card hover:shadow-card-hover transition-all overflow-hidden flex flex-col justify-between">
-        <div class="p-6 space-y-4">
-          <!-- Top Row: Driver Identity + Rating + Status -->
-          <div class="flex items-start justify-between gap-4">
-            <div class="flex items-center gap-3.5 min-w-0">
-              <a href="{{ url_for('taxis.detail', taxi_id=t.id) }}" class="flex-shrink-0">
-                {% if t.profile_image %}
-                <img src="{{ t.profile_image }}" alt="{{ t.name }}" class="w-14 h-14 rounded-2xl object-cover border border-stone/60">
-                {% else %}
-                <div class="w-14 h-14 rounded-2xl bg-pine text-ivory font-serif text-xl font-bold flex items-center justify-center">
-                  {{ t.name[0].upper() }}
-                </div>
-                {% endif %}
-              </a>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <a href="{{ url_for('taxis.detail', taxi_id=t.id) }}" class="font-serif text-xl font-bold text-charcoal hover:text-terracotta transition-colors truncate">
-                    {{ t.name }}
-                  </a>
-                  {% if t.verified %}
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                    <i data-lucide="shield-check" class="w-3 h-3"></i> Verified
-                  </span>
-                  {% endif %}
-                </div>
-                <div class="flex items-center gap-2.5 text-xs text-charcoal/65 mt-0.5 flex-wrap">
-                  <span class="font-semibold text-terracotta">★ {{ '%.1f'|format(t.rating or 4.8) }}</span>
-                  <span>· {{ t.trips_completed or 25 }} trips</span>
-                  <span>· {{ t.years_experience or 5 }}+ yrs exp</span>
-                </div>
-              </div>
-            </div>
+      <article class="bg-surface rounded-3xl border border-stone/60 shadow-card hover:shadow-card-hover transition-all overflow-hidden flex flex-col justify-between group">
+        <!-- Vehicle Cover Banner + Top Badges -->
+        <div class="relative h-32 bg-pine overflow-hidden">
+          <img src="{{ t.vehicle_image or 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=800&q=80' }}"
+               alt="{{ t.vehicle_model }}"
+               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-black/15 to-black/30"></div>
 
-            <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold {{ 'bg-emerald-100 text-emerald-800' if t.is_available else 'bg-stone/30 text-charcoal/60' }}">
-                {{ 'Available' if t.is_available else 'Busy' }}
-              </span>
-              <span class="px-2 py-0.5 rounded-full bg-pine/10 text-pine text-[10px] font-bold">
-                {{ card.match_badge }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Vehicle Information Box -->
-          <div class="p-3.5 rounded-2xl bg-ivory border border-stone/50 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2 font-bold text-charcoal">
-                <i data-lucide="car" class="w-4 h-4 text-terracotta"></i>
-                <span>{{ t.vehicle_model }}</span>
-                <span class="px-2 py-0.5 rounded-md bg-surface border border-stone/60 text-[10px] uppercase">{{ t.vehicle_type }}</span>
-              </div>
-              <div class="text-[11px] text-charcoal/70 font-medium">
-                {{ t.seating_capacity or 6 }} Seats{% if t.vehicle_number %} · <span class="font-mono">{{ t.vehicle_number }}</span>{% endif %}
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              {% for feat in card.features_list %}
-              <span class="px-2 py-0.5 rounded-md bg-surface text-[10px] font-medium text-charcoal/75 border border-stone/40">{{ feat }}</span>
-              {% endfor %}
-            </div>
-          </div>
-
-          <!-- Experience, Base & Languages -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-charcoal/75">
-            <div class="flex items-center gap-1.5">
-              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-terracotta flex-shrink-0"></i>
-              <span>Base: <strong class="text-charcoal">{{ t.district }}</strong> ({{ (t.region or 'kumaon')|capitalize }})</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <i data-lucide="languages" class="w-3.5 h-3.5 text-pine flex-shrink-0"></i>
-              <span>Speaks: <strong class="text-charcoal">{{ t.languages or 'Hindi, English' }}</strong></span>
-            </div>
-          </div>
-
-          <!-- Routes Covered Pills -->
-          {% if card.routes_list %}
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-charcoal/50 block mb-1.5">Routes &amp; Destinations Covered</span>
-            <div class="flex flex-wrap gap-1.5">
-              {% for stop in card.routes_list %}
-              {% set is_highlighted = (pickup and pickup|lower in stop|lower) or (drop and drop|lower in stop|lower) %}
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border
-                           {{ 'bg-terracotta/15 text-terracotta border-terracotta/40' if is_highlighted else 'bg-ivory text-charcoal/75 border-stone/50' }}">
-                {{ stop }}
-              </span>
-              {% endfor %}
-            </div>
-          </div>
+          {% if t.verified %}
+          <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pine/90 text-white text-[10px] font-bold uppercase tracking-wider shadow-sm">
+            <i data-lucide="shield-check" class="w-3 h-3 text-emerald-300"></i>
+            <span>Verified</span>
+          </span>
           {% endif %}
 
-          {% if t.bio %}
-          <p class="text-xs text-charcoal/65 leading-relaxed">{{ t.bio }}</p>
-          {% endif %}
+          <span class="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 text-charcoal text-[11px] font-bold shadow-sm">
+            <span class="text-terracotta">★</span>
+            <span>{{ '%.1f'|format(t.rating or 4.8) }}</span>
+            <span class="text-charcoal/50 font-normal">({{ t.trips_completed or 25 }})</span>
+          </span>
         </div>
 
-        <!-- Bottom Pricing & Action Bar -->
-        <div class="px-6 py-4 bg-ivory/80 border-t border-stone/50 flex flex-wrap items-center justify-between gap-3">
+        <!-- Overlapping Circular Driver Photo -->
+        <div class="px-5 pb-5 flex-1 flex flex-col">
+          <div class="relative -mt-10 mx-auto mb-3">
+            <a href="{{ url_for('taxis.detail', taxi_id=t.id) }}" class="block relative">
+              {% if t.profile_image %}
+              <img src="{{ t.profile_image }}" alt="{{ t.name }}"
+                   class="w-20 h-20 rounded-full object-cover border-4 border-white shadow-md bg-ivory">
+              {% else %}
+              <div class="w-20 h-20 rounded-full bg-pine text-ivory font-serif text-2xl font-bold flex items-center justify-center border-4 border-white shadow-md">
+                {{ t.name[0].upper() }}
+              </div>
+              {% endif %}
+              {% if t.verified %}
+              <span class="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-emerald-600 border-2 border-white text-white flex items-center justify-center shadow-xs">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              </span>
+              {% endif %}
+            </a>
+          </div>
+
+          <!-- Centered Driver Name, Routes & Experience Pills -->
+          <div class="text-center space-y-2 mb-4">
+            <a href="{{ url_for('taxis.detail', taxi_id=t.id) }}"
+               class="font-serif text-xl font-bold text-charcoal group-hover:text-terracotta transition-colors block">
+              {{ t.name }}
+            </a>
+
+            <p class="text-xs text-charcoal/65 flex items-center justify-center gap-1 truncate">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-terracotta flex-shrink-0"></i>
+              <span class="truncate">{{ t.district }} · {{ card.routes_list[:3]|join(', ') }}</span>
+            </p>
+
+            <div class="flex items-center justify-center gap-1.5 flex-wrap pt-0.5">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-terracotta/10 text-terracotta text-[11px] font-semibold">
+                <i data-lucide="award" class="w-3 h-3"></i>
+                <span>{{ t.years_experience or 5 }} yrs exp</span>
+              </span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-ivory border border-stone/60 text-charcoal/75 text-[11px] font-medium">
+                <i data-lucide="languages" class="w-3 h-3 text-charcoal/50"></i>
+                <span>{{ (t.languages or 'Hindi, English').split(',')[0] }}</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Vehicle Strip -->
+          <div class="px-3 py-2 rounded-xl bg-ivory border border-stone/50 text-[11px] flex items-center justify-between gap-2 mb-3">
+            <span class="font-bold text-charcoal truncate">{{ t.vehicle_model }} ({{ t.vehicle_type }})</span>
+            <span class="text-charcoal/60 flex-shrink-0">{{ t.seating_capacity or 6 }} Seats</span>
+          </div>
+
+          <!-- Bio -->
+          <p class="text-xs text-charcoal/70 text-center leading-relaxed line-clamp-2 mb-4">
+            {{ t.bio or 'Verified Uttarakhand mountain cab driver specializing in safe hill transfers and valley tours.' }}
+          </p>
+
+          <!-- Route & Feature Pills (+N) -->
+          <div class="flex items-center justify-center gap-1.5 flex-wrap mt-auto pt-1">
+            {% for stop in card.routes_list[:3] %}
+            <span class="px-2.5 py-0.5 rounded-full bg-ivory border border-stone/60 text-[11px] font-medium text-charcoal/75">
+              {{ stop }}
+            </span>
+            {% endfor %}
+            {% if card.routes_list|length > 3 %}
+            <span class="px-2 py-0.5 rounded-full bg-ivory border border-stone/60 text-[11px] font-semibold text-charcoal/55">
+              +{{ card.routes_list|length - 3 }}
+            </span>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Bottom Rate & Actions Footer -->
+        <div class="px-5 py-3.5 bg-ivory/60 border-t border-stone/40 flex items-center justify-between gap-2">
           <div>
             {% if card.route_fare %}
-            <div class="text-[10px] font-bold uppercase tracking-wider text-pine">Est. Route Fare (~{{ card.est_km }} km)</div>
-            <div class="flex items-baseline gap-2">
-              <span class="font-serif text-2xl font-bold text-terracotta">₹{{ card.route_fare|format_number }}</span>
-              <span class="text-[11px] text-charcoal/60">or ₹{{ (t.rate_per_day or 2800)|format_number }}/day</span>
-            </div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-pine block">Est. Fare (~{{ card.est_km }} km)</span>
+            <span class="font-serif text-lg font-bold text-charcoal">₹{{ card.route_fare|format_number }}</span>
+            <span class="text-[11px] text-charcoal/55">/trip</span>
             {% else %}
-            <div class="flex items-baseline gap-1.5">
-              <span class="font-serif text-2xl font-bold text-terracotta">₹{{ (t.rate_per_day or 2800)|format_number }}</span>
-              <span class="text-xs text-charcoal/60">/day · ₹{{ t.rate_per_km or 18 }}/km</span>
-            </div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-charcoal/50 block">Daily Rate</span>
+            <span class="font-serif text-lg font-bold text-charcoal">₹{{ (t.rate_per_day or 2800)|format_number }}</span>
+            <span class="text-[11px] text-charcoal/55">/day</span>
             {% endif %}
           </div>
 
-          <div class="flex items-center gap-2">
-            <a href="{{ url_for('taxis.detail', taxi_id=t.id) }}"
-               class="px-4 py-2.5 rounded-xl bg-surface border border-stone/70 text-charcoal hover:border-terracotta hover:text-terracotta text-xs font-bold transition-colors">
-              Full Profile &amp; Calendar
-            </a>
+          <div class="flex items-center gap-1.5">
             {% if current_user.is_authenticated %}
             <button type="button"
                     @click="openBooking({ id: {{ t.id }}, name: {{ t.name|tojson }}, rate: {{ t.rate_per_day or 2800 }}, model: {{ (t.vehicle_model or t.vehicle_type)|tojson }}, vehicleType: {{ (t.vehicle_type or '')|tojson }}, reg: {{ (t.vehicle_number or '')|tojson }} })"
-                    class="px-5 py-2.5 rounded-xl bg-pine hover:bg-charcoal text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
-              Book Ride
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pine hover:bg-charcoal text-white text-xs font-bold transition-colors cursor-pointer">
+              <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+              <span>Book</span>
             </button>
             {% else %}
             <a href="{{ url_for('auth.login') }}"
-               class="px-5 py-2.5 rounded-xl bg-pine hover:bg-charcoal text-white text-xs font-bold shadow-sm transition-colors">
-              Sign in to Book
+               class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pine hover:bg-charcoal text-white text-xs font-bold transition-colors">
+              <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+              <span>Book</span>
             </a>
             {% endif %}
+            <a href="{{ url_for('taxis.detail', taxi_id=t.id) }}"
+               class="px-3.5 py-2 rounded-xl bg-surface border border-stone/70 text-charcoal hover:border-terracotta text-xs font-bold transition-colors">
+              Profile
+            </a>
           </div>
         </div>
       </article>

@@ -310,6 +310,10 @@ def driver_dashboard():
         taxi.rate_per_km = request.form.get('rate_per_km', type=int) or taxi.rate_per_km
         taxi.phone = (request.form.get('phone') or '').strip()
         taxi.bio = (request.form.get('bio') or '').strip()
+        if request.form.get('vehicle_image'):
+            taxi.vehicle_image = request.form.get('vehicle_image').strip()
+        if request.form.get('profile_image'):
+            taxi.profile_image = request.form.get('profile_image').strip()
         taxi.is_available = request.form.get('is_available') == 'on'
         db.session.commit()
         flash('Taxi profile and availability updated.', 'success')
