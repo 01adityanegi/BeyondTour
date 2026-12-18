@@ -52,6 +52,8 @@ def index():
         query = query.filter(CommunityPost.media_type == 'photo')
     elif format_filter == 'reels':
         query = query.filter(CommunityPost.media_type.in_(['instagram', 'youtube_shorts']))
+    elif format_filter == 'blogs':
+        query = query.filter(CommunityPost.media_type == 'blog')
 
     posts = query.order_by(CommunityPost.created_at.desc()).paginate(page=page, per_page=16, error_out=False)
 
@@ -87,10 +89,113 @@ def index():
 @bp.route('/<int:post_id>')
 def post_detail(post_id):
     post = CommunityPost.query.get_or_404(post_id)
+    if post.media_type == 'blog' and not request.headers.get('HX-Request'):
+        return redirect(url_for('community.blog_detail', post_id=post.id))
     user_liked = False
     if current_user.is_authenticated:
         user_liked = PostLike.query.filter_by(user_id=current_user.id, post_id=post.id).first() is not None
     return render_template('community/_modal_detail.html', post=post, user_liked=user_liked)
+
+
+@bp.route('/blog/new', methods=['GET', 'POST'])
+@login_required
+def create_blog():
+    """Write and publish a travel blog post with uploaded photos and/or videos."""
+    if request.method == 'POST':
+        title = (request.form.get('title') or '').strip()
+        content = (request.form.get('content') or '').strip()
+        district_tag = (request.form.get('district_tag') or 'Almora').strip()
+        youtube_url = (request.form.get('youtube_url') or '').strip()
+
+        if not title or not content:
+            flash('Please enter both a blog title and your story.', 'warning')
+            return render_template('community/blog_new.html', title='Write a Travel Blog — Beyond Tour')
+
+        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'community')
+        os.makedirs(upload_folder, exist_ok=True)
+        timestamp = int(datetime.utcnow().timestamp())
+
+        images_list = []
+        for idx, pf in enumerate(request.files.getlist('photo_files')):
+            if pf and pf.filename:
+                orig_pfn = secure_filename(pf.filename)
+                pext = orig_pfn.rsplit('.', 1)[-1].lower() if '.' in orig_pfn else ''
+                if pext in ALLOWED_IMG_EXTS:
+                    safe_pname = f"blog_img_{current_user.id}_{timestamp}_{idx}_{orig_pfn}"
+                    pf.save(os.path.join(upload_folder, safe_pname))
+                    images_list.append(f"/static/uploads/community/{safe_pname}")
+
+        media_url = None
+        youtube_id = None
+        video_file = request.files.get('video_file')
+        if video_file and video_file.filename:
+            orig_vfn = secure_filename(video_file.filename)
+            vext = orig_vfn.rsplit('.', 1)[-1].lower() if '.' in orig_vfn else ''
+            if vext in ALLOWED_VID_EXTS:
+                safe_vname = f"blog_vid_{current_user.id}_{timestamp}_{orig_vfn}"
+                video_file.save(os.path.join(upload_folder, safe_vname))
+                media_url = f"/static/uploads/community/{safe_vname}"
+
+        if not media_url and youtube_url:
+            yt_m = YT_SHORTS_REGEX.search(youtube_url) or YT_VIDEO_REGEX.search(youtube_url)
+            if yt_m:
+                youtube_id = yt_m.group(1)
+                media_url = f"https://www.youtube-nocookie.com/embed/{youtube_id}"
+
+        if not media_url and images_list:
+            media_url = images_list[0]
+
+        post = CommunityPost(
+            user_id=current_user.id,
+            title=title,
+            content=content,
+            media_type='blog',
+            media_url=media_url,
+            youtube_id=youtube_id,
+            images=json.dumps(images_list) if images_list else None,
+            district_tag=district_tag,
+            destination_tag=district_tag,
+            likes_count=0
+        )
+        db.session.add(post)
+        db.session.commit()
+        flash('Blog post published! Share the link with your friends.', 'success')
+        return redirect(url_for('community.blog_detail', post_id=post.id))
+
+    return render_template('community/blog_new.html', title='Write a Travel Blog — Beyond Tour')
+
+
+@bp.route('/blog/<int:post_id>')
+def blog_detail(post_id):
+    """Shareable travel blog reader page with photos, video, likes, comments, and social share."""
+    post = CommunityPost.query.get_or_404(post_id)
+    if post.is_hidden and (not current_user.is_authenticated or current_user.role not in ('admin', 'tourism_board')):
+        flash('This post is currently unavailable.', 'warning')
+        return redirect(url_for('community.index'))
+
+    user_liked = False
+    if current_user.is_authenticated:
+        user_liked = PostLike.query.filter_by(user_id=current_user.id, post_id=post.id).first() is not None
+
+    images_list = []
+    if post.images:
+        try:
+            images_list = json.loads(post.images)
+        except Exception:
+            images_list = []
+
+    comments = post.comments.filter_by(is_hidden=False).order_by(Comment.created_at.asc()).all()
+    share_url = url_for('community.blog_detail', post_id=post.id, _external=True)
+
+    return render_template(
+        'community/blog_detail.html',
+        post=post,
+        images_list=images_list,
+        comments=comments,
+        user_liked=user_liked,
+        share_url=share_url,
+        title=f"{post.title or 'Travel Story'} — Beyond Tour"
+    )
 
 
 @bp.route('/upload-media', methods=['POST'])

@@ -280,8 +280,9 @@ class CommunityPost(BaseModel):
     __tablename__ = 'community_posts'
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    title = db.Column(db.String(220))
     content = db.Column(db.Text, nullable=False)
-    media_type = db.Column(db.String(30), default='photo')  # photo | video | youtube | youtube_shorts | instagram
+    media_type = db.Column(db.String(30), default='photo')  # photo | video | youtube | youtube_shorts | instagram | blog
     media_url = db.Column(db.String(500))                  # URL for video or Instagram post/reel
     images = db.Column(db.Text)                            # JSON array of photo URLs
     district_tag = db.Column(db.String(100))               # e.g. Nainital, Almora

@@ -207,6 +207,9 @@ def _ensure_sqlite_columns():
                 ('reason', 'TEXT'),
                 ('ip_address', 'VARCHAR(64)'),
             ],
+            'community_posts': [
+                ('title', 'VARCHAR(220)'),
+            ],
         }
         for table, additions in table_updates.items():
             cols = [row[1] for row in db.session.execute(text(f"PRAGMA table_info({table})")).fetchall()]

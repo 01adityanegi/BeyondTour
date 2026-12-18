@@ -29,11 +29,16 @@
         </p>
       </div>
 
-      <!-- + Share Story Action Button -->
-      <div class="flex-shrink-0 flex items-center gap-3">
+      <!-- + Share Story & Write Blog Action Buttons -->
+      <div class="flex-shrink-0 flex items-center gap-2.5 flex-wrap">
         {% if current_user.is_authenticated %}
+        <a href="{{ url_for('community.create_blog') }}"
+           class="px-5 py-2.5 rounded-full bg-pine hover:bg-charcoal text-white text-xs font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2">
+          <i data-lucide="pen-square" class="w-4 h-4"></i>
+          <span>Write Blog Post</span>
+        </a>
         <button type="button" @click="shareModalOpen = true"
-                class="px-5 py-2.5 rounded-full bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2">
+                class="px-5 py-2.5 rounded-full bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           <span>Share Trip Story</span>
         </button>
@@ -76,6 +81,11 @@
            class="flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition-all {% if active_format == 'photos' %}bg-pine text-white shadow-xs{% else %}bg-stone/20 text-charcoal/80 hover:bg-stone/30{% endif %}">
           <i data-lucide="camera" class="w-3 h-3"></i>
           <span>Photos</span>
+        </a>
+        <a href="{{ url_for('community.index', district=active_district, format='blogs') }}"
+           class="flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition-all {% if active_format == 'blogs' %}bg-terracotta text-white shadow-xs{% else %}bg-stone/20 text-charcoal/80 hover:bg-stone/30{% endif %}">
+          <i data-lucide="book-open" class="w-3 h-3"></i>
+          <span>Blogs</span>
         </a>
       </div>
 
