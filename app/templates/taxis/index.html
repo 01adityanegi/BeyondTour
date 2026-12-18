@@ -2,51 +2,61 @@
 {% block title %}{{ title or 'Book Mountain Taxis — Beyond Tour' }}{% endblock %}
 
 {% block content %}
+<script>
+  window.__TAXI_SEARCH_STATE__ = {
+    pickup: {{ pickup|tojson }},
+    drop: {{ drop|tojson }},
+    routeStr: {{ ((pickup ~ ' → ' ~ drop) if (pickup and drop) else (pickup or drop or ''))|tojson }}
+  };
+  function taxiFinderCtrl(initState) {
+    return {
+      modalOpen: false,
+      taxi: { id: null, name: '', rate: 2800, model: '', vehicleType: '', reg: '' },
+      pickupInput: (initState && initState.pickup) || '',
+      dropInput: (initState && initState.drop) || '',
+      routeStr: (initState && initState.routeStr) || '',
+      startDate: '',
+      endDate: '',
+      guests: 2,
+      advanceAmount: 500,
+      swapPlaces() {
+        const tmp = this.pickupInput;
+        this.pickupInput = this.dropInput;
+        this.dropInput = tmp;
+      },
+      days() {
+        if (!this.startDate) return 1;
+        const s = new Date(this.startDate);
+        const e = this.endDate ? new Date(this.endDate) : s;
+        return Math.max(1, Math.round(Math.max(0, e - s) / 86400000) + 1);
+      },
+      total() { return this.days() * (Number(this.taxi.rate) || 2800); },
+      minAdv() { return Math.min(500, this.total()); },
+      maxAdv() { return Math.max(this.minAdv(), Math.floor(this.total() * 0.5)); },
+      syncAdv() {
+        let v = Number(this.advanceAmount) || this.minAdv();
+        if (v < this.minAdv()) v = this.minAdv();
+        if (v > this.maxAdv()) v = this.maxAdv();
+        this.advanceAmount = v;
+      },
+      openBooking(t) {
+        this.taxi = t;
+        const tom = new Date(); tom.setDate(tom.getDate() + 1);
+        this.startDate = tom.toISOString().split('T')[0];
+        this.endDate = this.startDate;
+        if (this.pickupInput && this.dropInput) {
+          this.routeStr = this.pickupInput + ' → ' + this.dropInput;
+        } else if (this.pickupInput || this.dropInput) {
+          this.routeStr = this.pickupInput || this.dropInput;
+        }
+        this.syncAdv();
+        this.modalOpen = true;
+      }
+    };
+  }
+</script>
 <div class="min-h-screen bg-ivory pb-20"
-     x-data="{
-       modalOpen: false,
-       taxi: { id: null, name: '', rate: 2800, model: '', vehicleType: '', reg: '' },
-       pickupInput: {{ pickup|tojson }},
-       dropInput: {{ drop|tojson }},
-       routeStr: {{ ((pickup ~ ' → ' ~ drop) if (pickup and drop) else (pickup or drop or ''))|tojson }},
-       startDate: '',
-       endDate: '',
-       guests: 2,
-       advanceAmount: 500,
-       swapPlaces() {
-         const tmp = this.pickupInput;
-         this.pickupInput = this.dropInput;
-         this.dropInput = tmp;
-       },
-       days() {
-         if (!this.startDate) return 1;
-         const s = new Date(this.startDate);
-         const e = this.endDate ? new Date(this.endDate) : s;
-         return Math.max(1, Math.round(Math.max(0, e - s) / 86400000) + 1);
-       },
-       total() { return this.days() * (Number(this.taxi.rate) || 2800); },
-       minAdv() { return Math.min(500, this.total()); },
-       maxAdv() { return Math.max(this.minAdv(), Math.floor(this.total() * 0.5)); },
-       syncAdv() {
-         let v = Number(this.advanceAmount) || this.minAdv();
-         if (v < this.minAdv()) v = this.minAdv();
-         if (v > this.maxAdv()) v = this.maxAdv();
-         this.advanceAmount = v;
-       },
-       openBooking(t) {
-         this.taxi = t;
-         const tom = new Date(); tom.setDate(tom.getDate() + 1);
-         this.startDate = tom.toISOString().split('T')[0];
-         this.endDate = this.startDate;
-         if (this.pickupInput && this.dropInput) {
-           this.routeStr = this.pickupInput + ' → ' + this.dropInput;
-         } else if (this.pickupInput || this.dropInput) {
-           this.routeStr = this.pickupInput || this.dropInput;
-         }
-         this.syncAdv();
-         this.modalOpen = true;
-       }
-     }">
+     x-data="taxiFinderCtrl(window.__TAXI_SEARCH_STATE__)">
 
   <!-- Rapido / Uber Style Hero & Route Finder -->
   <section class="bg-pine text-ivory pt-10 pb-12 border-b border-white/10">
