@@ -1,7 +1,5 @@
 <!-- Beyond Tour Navbar (Sticky Deep Pine #16302B, Warm Ivory #F7F3EC, Auto-hide on scroll down, show on scroll up) -->
-<nav class="sticky top-0 z-40 bg-pine text-ivory border-b border-stone/15 transition-transform duration-300 ease-in-out"
-  :class="(navHidden && !mobileOpen && !searchOpen) ? '-translate-y-full shadow-none' : 'translate-y-0 shadow-md'"
-  x-data="{
+<div x-data="{
        mobileOpen: false,
        searchOpen: false,
        profileOpen: false,
@@ -11,42 +9,83 @@
          const currentScrollY = window.pageYOffset || document.documentElement.scrollTop;
          if (currentScrollY > 70) {
            if (currentScrollY > this.lastScrollY + 8) {
-             // Scrolling down -> hide navbar
              this.navHidden = true;
              this.profileOpen = false;
            } else if (currentScrollY < this.lastScrollY - 8) {
-             // Scrolling up -> reveal navbar
              this.navHidden = false;
            }
          } else {
-           // At or near top of the page -> always show navbar
            this.navHidden = false;
          }
          this.lastScrollY = currentScrollY;
        }
      }" @scroll.window.passive="handleScroll()"
   @keydown.escape.window="searchOpen = false; mobileOpen = false; profileOpen = false">
+  {% set is_admin_user = current_user.is_authenticated and current_user.role in ['admin', 'tourism_board'] %}
+  {% set is_business_user = current_user.is_authenticated and current_user.role in ['guide', 'hotel_owner', 'local_business', 'taxi_driver', 'business'] %}
+  {% if is_admin_user %}
+    {% set brand_href = url_for('admin.index') %}
+  {% elif is_business_user %}
+    {% if current_user.role == 'guide' %}
+      {% set brand_href = url_for('guides.guide_inbox') %}
+    {% elif current_user.role == 'taxi_driver' %}
+      {% set brand_href = url_for('taxis.driver_dashboard') %}
+    {% else %}
+      {% set brand_href = url_for('business_dashboard.index') %}
+    {% endif %}
+  {% else %}
+    {% set brand_href = url_for('main.index') %}
+  {% endif %}
+
+  {% if is_admin_user %}
+    {% set nav_links = [
+      ('admin.index', 'Admin Panel'),
+      ('admin.verification', 'Verification Queue'),
+      ('admin.drivers', 'Taxi Drivers'),
+      ('admin.listings', 'Listings'),
+      ('admin.destinations', 'Add Locations'),
+      ('admin.users', 'Users & Roles')
+    ] %}
+  {% elif is_business_user %}
+    {% if current_user.role == 'guide' %}
+      {% set nav_links = [
+        ('guides.guide_inbox', 'Inbox & Booked Calendar'),
+        ('business_dashboard.index', 'My Guide Profile')
+      ] %}
+    {% elif current_user.role == 'taxi_driver' %}
+      {% set nav_links = [
+        ('taxis.driver_dashboard', 'Taxi Hub & Calendar'),
+        ('taxis.taxi_inbox', 'Driver Inbox')
+      ] %}
+    {% elif current_user.role == 'local_business' %}
+      {% set nav_links = [
+        ('business_dashboard.index', 'My Local Shop')
+      ] %}
+    {% else %}
+      {% set nav_links = [
+        ('business_dashboard.index', 'My Homestays & Bookings')
+      ] %}
+    {% endif %}
+  {% else %}
+    {% set nav_links = [
+      ('main.index', 'Home'),
+      ('culture.index', 'Culture'),
+      ('culture.art', 'Art'),
+      ('culture.food', 'Food'),
+      ('destinations.index', 'Destinations'),
+      ('hotels.index', 'Hotels & Homestays'),
+      ('guides.index', 'Guides'),
+      ('taxis.index', 'Taxis'),
+      ('community.index', 'Community')
+    ] %}
+  {% endif %}
+
+<nav class="sticky top-0 z-40 bg-pine text-ivory border-b border-stone/15 transition-transform duration-300 ease-in-out"
+  :class="(navHidden && !mobileOpen && !searchOpen) ? '-translate-y-full shadow-none' : 'translate-y-0 shadow-md'">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex items-center justify-between h-20">
+    <div class="flex items-center justify-between h-16 sm:h-20">
 
-
-      {% set is_admin_user = current_user.is_authenticated and current_user.role in ['admin', 'tourism_board'] %}
-      {% set is_business_user = current_user.is_authenticated and current_user.role in ['guide', 'hotel_owner', 'local_business', 'taxi_driver', 'business'] %}
-      {% if is_admin_user %}
-        {% set brand_href = url_for('admin.index') %}
-      {% elif is_business_user %}
-        {% if current_user.role == 'guide' %}
-          {% set brand_href = url_for('guides.guide_inbox') %}
-        {% elif current_user.role == 'taxi_driver' %}
-          {% set brand_href = url_for('taxis.driver_dashboard') %}
-        {% else %}
-          {% set brand_href = url_for('business_dashboard.index') %}
-        {% endif %}
-      {% else %}
-        {% set brand_href = url_for('main.index') %}
-      {% endif %}
-
-      <a href="{{ brand_href }}" class="flex items-center gap-3 group focus:outline-none"
+      <a href="{{ brand_href }}" class="flex items-center gap-3 group focus:outline-none flex-shrink-0"
         aria-label="Beyond Tour Homepage">
         <div
           class="w-11 h-11 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center p-1 group-hover:border-terracotta/50 group-hover:bg-white/10 transition-all shadow-sm">
@@ -61,55 +100,12 @@
       </a>
 
 
-      <div class="hidden lg:flex items-center gap-6">
-        {% if is_admin_user %}
-          {% set nav_links = [
-            ('admin.index', 'Admin Panel'),
-            ('admin.verification', 'Verification Queue'),
-            ('admin.listings', 'Listings'),
-            ('admin.destinations', 'Add Locations'),
-            ('admin.users', 'Users & Roles'),
-            ('admin.audit_log', 'Audit Logs')
-          ] %}
-        {% elif is_business_user %}
-          {% if current_user.role == 'guide' %}
-            {% set nav_links = [
-              ('guides.guide_inbox', 'Inbox & Booked Calendar'),
-              ('business_dashboard.index', 'My Guide Profile')
-            ] %}
-          {% elif current_user.role == 'taxi_driver' %}
-            {% set nav_links = [
-              ('taxis.driver_dashboard', 'Taxi Hub & Calendar'),
-              ('taxis.taxi_inbox', 'Driver Inbox')
-            ] %}
-          {% elif current_user.role == 'local_business' %}
-            {% set nav_links = [
-              ('business_dashboard.index', 'My Local Shop')
-            ] %}
-          {% else %}
-            {% set nav_links = [
-              ('business_dashboard.index', 'My Homestays & Bookings')
-            ] %}
-          {% endif %}
-        {% else %}
-          {% set nav_links = [
-            ('main.index', 'Home'),
-            ('culture.index', 'Culture'),
-            ('culture.art', 'Art'),
-            ('culture.food', 'Food'),
-            ('destinations.index', 'Destinations'),
-            ('hotels.index', 'Hotels and Homestays'),
-            ('guides.index', 'Guides'),
-            ('taxis.index', 'Taxis'),
-            ('community.index', 'Community')
-          ] %}
-        {% endif %}
+      <div class="hidden lg:flex items-center gap-4 xl:gap-6">
         {% for endpoint, label in nav_links %}
-        {% set is_active = (request.endpoint == endpoint) or (not is_business_user and ((endpoint == 'hotels.index' and request.blueprint == 'hotels') or (endpoint == 'guides.index' and request.blueprint == 'guides') or (endpoint == 'taxis.index' and request.blueprint == 'taxis') or (endpoint == 'community.index' and request.blueprint == 'community'))) %}
-        <a href="{{ url_for(endpoint) }}" class="relative py-2 text-sm font-medium transition-colors focus:outline-none
+        {% set is_active = (request.endpoint == endpoint) or (not is_business_user and not is_admin_user and ((endpoint == 'hotels.index' and request.blueprint == 'hotels') or (endpoint == 'guides.index' and request.blueprint == 'guides') or (endpoint == 'taxis.index' and request.blueprint == 'taxis') or (endpoint == 'community.index' and request.blueprint == 'community'))) %}
+        <a href="{{ url_for(endpoint) }}" class="relative py-2 text-sm font-medium whitespace-nowrap transition-colors focus:outline-none
                     {% if is_active %}text-ivory font-semibold{% else %}text-ivory/80 hover:text-ivory{% endif %}">
           {{ label }}
-          <!-- Underline on hover or active in Ember Terracotta -->
           <span
             class="absolute bottom-0 left-0 right-0 h-0.5 bg-terracotta transition-transform duration-200
                          {% if is_active %}scale-x-100{% else %}scale-x-0 hover:scale-x-100 group-hover:scale-x-100{% endif %}"></span>
@@ -254,9 +250,11 @@
 
       <!-- Mobile Controls (Search + Hamburger) -->
       <div class="flex lg:hidden items-center gap-2">
-        <button @click="searchOpen = true" class="p-2 text-ivory/80 hover:text-ivory rounded-lg">
+        {% if not is_business_user and not is_admin_user %}
+        <button @click="searchOpen = true" class="p-2 text-ivory/80 hover:text-ivory rounded-lg" aria-label="Search">
           <i data-lucide="search" class="w-5 h-5"></i>
         </button>
+        {% endif %}
         <button @click="mobileOpen = true" class="p-2 text-ivory/80 hover:text-ivory rounded-lg focus:outline-none"
           aria-label="Open Menu">
           <i data-lucide="menu" class="w-6 h-6"></i>
@@ -265,6 +263,7 @@
 
     </div>
   </div>
+</nav>
 
   <!-- Full-Height Slide-in Mobile Drawer (Deep Pine Background) -->
   <div x-show="mobileOpen" class="fixed inset-0 z-50 lg:hidden" style="display: none;">
@@ -310,7 +309,7 @@
             {{ label }}
           </a>
           {% endfor %}
-          {% if not is_business_user %}
+          {% if not is_business_user and not is_admin_user %}
           <a href="{{ url_for('trip_planner.smart_route') }}" @click="mobileOpen = false"
             class="min-h-[44px] flex items-center gap-2 px-4 py-3 rounded-xl text-base font-semibold text-terracotta hover:bg-white/10 transition-colors">
             <i data-lucide="map" class="w-4 h-4"></i>
@@ -361,7 +360,7 @@
             <p class="text-xs text-ivory/60 truncate">{{ current_user.email }}</p>
           </div>
         </div>
-        {% if not is_business_user %}
+        {% if not is_business_user and not is_admin_user %}
         <a href="{{ url_for('trip_planner.index') }}" @click="mobileOpen = false"
           class="min-h-[44px] flex items-center justify-center w-full px-4 py-3 rounded-full bg-terracotta text-white font-medium text-sm hover:bg-terracotta-hover transition-colors">
           Plan a Trip with AI
@@ -442,5 +441,4 @@
       </form>
     </div>
   </div>
-
-</nav>
+</div>

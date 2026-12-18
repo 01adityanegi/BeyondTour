@@ -73,6 +73,17 @@ body {
   display: none !important;
 }
 
+/* Global mobile viewport & overflow safety */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img, video, iframe {
+  max-width: 100%;
+}
+
 /* Scroll-reveal animation */
 .reveal {
   opacity: 0;
