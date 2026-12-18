@@ -21,10 +21,10 @@
       <p class="text-charcoal/65 text-xs sm:text-sm mt-1 max-w-md mx-auto">{{ cfg.subtitle }}</p>
     </div>
 
-    <!-- 4 Role-Specific Signup Page Tabs -->
+    <!-- 5 Role-Specific Signup Page Tabs -->
     <div class="mb-5">
-      <p class="text-[11px] font-bold uppercase tracking-wider text-charcoal/55 text-center mb-2.5">Choose Your Account Type (4 Dedicated Signup Pages)</p>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-charcoal/55 text-center mb-2.5">Choose Your Account Type (5 Dedicated Signup Pages)</p>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
         <a href="{{ url_for('auth.signup_traveler') }}"
            class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-center transition-all {{ 'bg-terracotta text-white border-terracotta shadow-sm' if current_role == 'traveler' else 'bg-surface text-charcoal/80 border-stone/60 hover:border-terracotta/50 hover:text-terracotta' }}">
           <i data-lucide="compass" class="w-4 h-4"></i>
@@ -44,6 +44,11 @@
            class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-center transition-all {{ 'bg-terracotta text-white border-terracotta shadow-sm' if current_role == 'guide' else 'bg-surface text-charcoal/80 border-stone/60 hover:border-terracotta/50 hover:text-terracotta' }}">
           <i data-lucide="map" class="w-4 h-4"></i>
           <span class="text-xs font-bold leading-tight">Local Guide</span>
+        </a>
+        <a href="{{ url_for('auth.signup_taxi_driver') }}"
+           class="col-span-2 sm:col-span-1 flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-center transition-all {{ 'bg-terracotta text-white border-terracotta shadow-sm' if current_role == 'taxi-driver' else 'bg-surface text-charcoal/80 border-stone/60 hover:border-terracotta/50 hover:text-terracotta' }}">
+          <i data-lucide="car" class="w-4 h-4"></i>
+          <span class="text-xs font-bold leading-tight">Taxi Driver</span>
         </a>
       </div>
     </div>
