@@ -68,6 +68,11 @@ body {
   background-clip: text;
 }
 
+/* Alpine.js cloak: prevent unmounted modals/drawers from flashing on page load */
+[x-cloak] {
+  display: none !important;
+}
+
 /* Scroll-reveal animation */
 .reveal {
   opacity: 0;

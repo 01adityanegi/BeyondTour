@@ -293,7 +293,7 @@
   </div>
 
   <!-- Booking Modal -->
-  <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal/60 backdrop-blur-xs">
+  <div x-show="modalOpen" x-cloak x-transition.opacity.duration.200ms style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal/60 backdrop-blur-xs">
     <div @click.outside="modalOpen = false" class="bg-surface rounded-3xl border border-stone/60 shadow-2xl max-w-lg w-full p-6">
       <div class="flex items-center justify-between mb-4">
         <div>
