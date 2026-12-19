@@ -372,6 +372,7 @@ def _handle_signup(role_slug='traveler'):
                 original_filename=doc_meta['original_filename'],
                 mime_type=doc_meta['mime_type'],
                 file_size=doc_meta['file_size'],
+                file_data=doc_meta.get('file_bytes'),
                 status='pending',
             )
             db.session.add(vdoc)

@@ -60,15 +60,20 @@ def save_private_document(file_storage) -> tuple[dict | None, str | None]:
         return None, 'File contents do not match the declared JPEG, PNG, or PDF format.'
 
     stored_name = f"{uuid.uuid4().hex}{ext}"
-    dest_path = os.path.join(get_private_doc_dir(), stored_name)
-    with open(dest_path, 'wb') as f:
-        f.write(raw)
+    try:
+        dest_path = os.path.join(get_private_doc_dir(), stored_name)
+        with open(dest_path, 'wb') as f:
+            f.write(raw)
+    except OSError:
+        # On read-only filesystems, file_bytes in DB serves as primary storage
+        pass
 
     return {
         'stored_filename': stored_name,
         'original_filename': safe_original,
         'mime_type': ALLOWED_DOC_MIMES[ext],
         'file_size': len(raw),
+        'file_bytes': raw,
     }, None
 
 

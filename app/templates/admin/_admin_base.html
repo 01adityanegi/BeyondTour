@@ -52,6 +52,8 @@
           {% set nav_items = [
             ('admin.index', 'layout-dashboard', 'Overview & Analytics', 0),
             ('admin.verification', 'shield-check', 'Verification Queue', admin_pending.total if admin_pending else 0),
+            ('admin.hotels', 'home', 'Homestays & Hotels', admin_pending.hotels if admin_pending else 0),
+            ('admin.guides', 'compass', 'Guides', admin_pending.guides if admin_pending else 0),
             ('admin.drivers', 'car', 'Taxi Drivers', admin_pending.taxis if admin_pending else 0),
             ('admin.listings', 'building-2', 'Listings Management', 0),
             ('admin.destinations', 'map-pin', 'Locations & Destinations', 0),
@@ -136,9 +138,14 @@
 
           <!-- Admin Profile -->
           <div class="flex items-center gap-2 pl-2 border-l border-stone/50">
+            {% if current_user.is_authenticated and current_user.avatar_url %}
+            <img src="{{ current_user.avatar_url }}" alt="{{ current_user.name }}" referrerpolicy="no-referrer"
+                 class="w-8 h-8 rounded-full object-cover border border-stone/60">
+            {% else %}
             <div class="w-8 h-8 rounded-full bg-pine text-white font-bold text-xs flex items-center justify-center">
               {{ current_user.name[0].upper() if current_user.is_authenticated else 'A' }}
             </div>
+            {% endif %}
             <div class="hidden sm:block text-xs leading-tight">
               <div class="font-bold text-charcoal">{{ current_user.name if current_user.is_authenticated else 'Admin' }}</div>
               <div class="text-[10px] text-charcoal/55 uppercase">{{ current_user.role if current_user.is_authenticated else '' }}</div>

@@ -200,6 +200,9 @@ def _ensure_sqlite_columns():
                 ('gallery_images', 'TEXT'),
                 ('promo_video_url', 'TEXT'),
             ],
+            'verification_documents': [
+                ('file_data', 'BLOB'),
+            ],
             'taxi_drivers': [
                 ('featured', 'BOOLEAN DEFAULT 0'),
                 ('verification_status', "VARCHAR(20) DEFAULT 'pending'"),

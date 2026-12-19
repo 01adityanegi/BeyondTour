@@ -41,7 +41,10 @@
             <td class="px-4 py-3.5">
               <div class="flex items-center gap-2.5">
                 {% if d.profile_image %}
-                <img src="{{ d.profile_image }}" alt="{{ d.name }}" class="w-9 h-9 rounded-full object-cover border border-stone/50">
+                <img src="{{ d.profile_image }}" alt="{{ d.name }}" referrerpolicy="no-referrer"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                     class="w-9 h-9 rounded-full object-cover border border-stone/50">
+                <div style="display:none;" class="w-9 h-9 rounded-full bg-pine text-white font-bold items-center justify-center">{{ d.name[0].upper() }}</div>
                 {% else %}
                 <div class="w-9 h-9 rounded-full bg-pine text-white font-bold flex items-center justify-center">{{ d.name[0].upper() }}</div>
                 {% endif %}
@@ -68,13 +71,20 @@
               </span>
             </td>
             <td class="px-4 py-3.5 text-right space-x-1 whitespace-nowrap">
-              <a href="{{ url_for('admin.verification', category='taxi', status='all') }}"
-                 class="px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-charcoal font-bold">Docs</a>
+              <a href="{{ url_for('admin.verification', category='taxi', status='all', open_type='taxi', open_id=d.id) }}"
+                 class="px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-charcoal font-bold hover:border-terracotta">Docs</a>
               {% if d.status not in ('live', 'approved') %}
               <form method="POST" action="{{ url_for('admin.listing_set_status', provider_type='taxi', target_id=d.id) }}" class="inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="status" value="live">
                 <button type="submit" class="px-2.5 py-1 rounded-lg bg-pine text-white font-bold cursor-pointer">Approve</button>
+              </form>
+              {% endif %}
+              {% if d.status != 'rejected' %}
+              <form method="POST" action="{{ url_for('admin.listing_set_status', provider_type='taxi', target_id=d.id) }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="rejected">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold cursor-pointer">Reject</button>
               </form>
               {% endif %}
               {% if d.status != 'suspended' %}

@@ -321,6 +321,8 @@ def promo_upload():
 
     if uploaded_photos:
         setattr(obj, gallery_attr, json.dumps(gallery))
+        if target_type == 'guide' and obj.profile_image and not current_user.avatar_url:
+            current_user.avatar_url = obj.profile_image
 
     saved_video_url = None
     video_url_input = (request.form.get('video_url') or '').strip()

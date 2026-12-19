@@ -144,7 +144,13 @@
             class="flex items-center gap-2.5 p-1 rounded-full hover:bg-white/5 transition-colors focus:outline-none">
             {% if current_user.avatar_url %}
             <img src="{{ current_user.avatar_url }}" alt="{{ current_user.name }}"
+              referrerpolicy="no-referrer"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
               class="w-9 h-9 rounded-full object-cover border border-sage/50">
+            <div style="display: none;"
+              class="w-9 h-9 rounded-full bg-sage text-white font-semibold text-sm items-center justify-center shadow-sm">
+              {{ current_user.name[0].upper() }}
+            </div>
             {% else %}
             <!-- Generated initials circle in Sage Moss -->
             <div
@@ -349,7 +355,14 @@
         {% if current_user.is_authenticated %}
         <div class="flex items-center gap-3 px-3 py-2">
           {% if current_user.avatar_url %}
-          <img src="{{ current_user.avatar_url }}" class="w-10 h-10 rounded-full object-cover border border-sage">
+          <img src="{{ current_user.avatar_url }}" alt="{{ current_user.name }}"
+            referrerpolicy="no-referrer"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            class="w-10 h-10 rounded-full object-cover border border-sage">
+          <div style="display: none;"
+            class="w-10 h-10 rounded-full bg-sage text-white font-semibold text-sm items-center justify-center">
+            {{ current_user.name[0].upper() }}
+          </div>
           {% else %}
           <div class="w-10 h-10 rounded-full bg-sage text-white font-semibold flex items-center justify-center">
             {{ current_user.name[0].upper() }}

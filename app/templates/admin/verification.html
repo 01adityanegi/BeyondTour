@@ -12,6 +12,15 @@
       activeDocIndex: 0,
       docZoom: 1,
       rejectReason: '',
+      init() {
+        const params = new URLSearchParams(window.location.search);
+        const openType = params.get('open_type');
+        const openId = params.get('open_id');
+        if (openType && openId) {
+          const match = this.items.find(i => i.provider_type === openType && String(i.id) === String(openId));
+          if (match) this.openReview(match);
+        }
+      },
       openReview(item) {
         this.activeItem = item;
         this.activeDocIndex = 0;

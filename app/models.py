@@ -453,6 +453,7 @@ class VerificationDocument(BaseModel):
     original_filename = db.Column(db.String(255))
     mime_type = db.Column(db.String(80), nullable=False)
     file_size = db.Column(db.Integer, default=0)
+    file_data = db.Column(db.LargeBinary)  # Stored in DB so Vercel serverless can always serve it
     status = db.Column(db.String(30), default='pending')  # pending | approved | rejected | reupload_requested
     rejection_reason = db.Column(db.Text)
     reviewed_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)

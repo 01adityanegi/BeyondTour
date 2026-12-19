@@ -1,118 +1,89 @@
-{% extends 'admin/base.html' %}
-{% block title %}Hotels & Homestays Approval — Beyond Tour Admin{% endblock %}
+{% extends 'admin/_admin_base.html' %}
+{% block title %}{{ title or 'Hotels & Homestays — Admin' }}{% endblock %}
 
-{% block admin_content %}
-<div x-data="{ activeModal: null, adminNote: '', deleteModal: null, deleteName: '', deleteUrl: '' }">
-
-  <!-- Header & Status Filter Bar -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+{% block content %}
+<div class="space-y-6" x-data="{ changesModal: null, changesName: '', changesUrl: '', adminNote: '', deleteModal: null, deleteName: '', deleteUrl: '' }">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
     <div>
-      <h2 class="font-serif text-2xl font-bold text-charcoal">Hotels & Homestays Approval Queue</h2>
-      <p class="text-xs text-charcoal/60 mt-0.5">Moderate vendor-submitted village homestays, lodges, and heritage stays</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal">Homestays &amp; Hotels</h1>
+      <p class="text-xs text-charcoal/60 mt-0.5">Review uploaded property documents, approve listings, or request changes.</p>
     </div>
 
-    <!-- Status Tabs -->
-    <div class="inline-flex items-center bg-surface rounded-2xl p-1 gap-1 border border-stone/60 shadow-2xs">
-      <a href="{{ url_for('admin.hotels') }}?status=all"
-         class="px-4 py-2 rounded-xl text-xs font-bold transition-all
-         {% if status_filter == 'all' or not status_filter %}bg-terracotta text-white shadow-sm{% else %}text-charcoal/70 hover:text-charcoal{% endif %}">
-        All Stays
+    <div class="flex flex-wrap gap-1.5 text-xs">
+      {% for key, label in [('all', 'All'), ('pending', 'Pending'), ('live', 'Live'), ('changes_requested', 'Changes Requested'), ('rejected', 'Rejected')] %}
+      <a href="{{ url_for('admin.hotels', status=key) }}"
+         class="px-3 py-1.5 rounded-xl font-semibold border transition-colors {{ 'bg-pine text-white border-pine' if status_filter == key else 'bg-surface text-charcoal/70 border-stone/60 hover:border-terracotta' }}">
+        {{ label }}
       </a>
-      <a href="{{ url_for('admin.hotels') }}?status=pending"
-         class="px-4 py-2 rounded-xl text-xs font-bold transition-all
-         {% if status_filter == 'pending' %}bg-terracotta text-white shadow-sm{% else %}text-charcoal/70 hover:text-charcoal{% endif %}">
-        Pending Review
-      </a>
-      <a href="{{ url_for('admin.hotels') }}?status=live"
-         class="px-4 py-2 rounded-xl text-xs font-bold transition-all
-         {% if status_filter == 'live' %}bg-terracotta text-white shadow-sm{% else %}text-charcoal/70 hover:text-charcoal{% endif %}">
-        Live
-      </a>
-      <a href="{{ url_for('admin.hotels') }}?status=changes_requested"
-         class="px-4 py-2 rounded-xl text-xs font-bold transition-all
-         {% if status_filter == 'changes_requested' %}bg-terracotta text-white shadow-sm{% else %}text-charcoal/70 hover:text-charcoal{% endif %}">
-        Changes Requested
-      </a>
+      {% endfor %}
     </div>
   </div>
 
-  <!-- Hotels Table -->
-  <div class="bg-surface rounded-3xl border border-stone/60 shadow-card overflow-hidden">
+  <div class="bg-surface rounded-2xl border border-stone/60 shadow-card overflow-hidden">
     <div class="overflow-x-auto">
-      <table class="w-full text-left text-xs">
-        <thead class="bg-ivory/60 text-[11px] uppercase tracking-wider text-charcoal/70 border-b border-stone/30">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-ivory border-b border-stone/50 text-charcoal/60 uppercase text-[10px] tracking-wider">
           <tr>
-            <th class="py-3.5 px-5">Stay & Host</th>
-            <th class="py-3.5 px-4">Location</th>
-            <th class="py-3.5 px-4">Category</th>
-            <th class="py-3.5 px-4">Rates (INR)</th>
-            <th class="py-3.5 px-4">Status & Decision</th>
-            <th class="py-3.5 px-5 text-right">Actions</th>
+            <th class="px-4 py-3">Property</th>
+            <th class="px-4 py-3">District &amp; Type</th>
+            <th class="px-4 py-3">Price / Night</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-stone/20">
+        <tbody class="divide-y divide-stone/30">
           {% for hotel in hotels %}
-          <tr class="hover:bg-ivory/30 transition-colors">
-            <!-- Stay & Host -->
-            <td class="py-4 px-5">
-              <div class="flex items-center gap-3">
-                <img src="{{ hotel.cover_image_url or 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=200&q=75' }}"
-                     alt="{{ hotel.name }}"
-                     class="w-12 h-12 rounded-xl object-cover border border-stone/40 flex-shrink-0">
-                <div class="min-w-0">
-                  <h3 class="font-bold text-sm text-charcoal truncate">{{ hotel.name }}</h3>
-                  <p class="text-[11px] text-charcoal/60">Host: {{ hotel.host_name or 'Not specified' }}</p>
+          <tr class="hover:bg-ivory/50">
+            <td class="px-4 py-3.5">
+              <div class="flex items-center gap-2.5">
+                {% if hotel.cover_image_url %}
+                <img src="{{ hotel.cover_image_url }}" alt="{{ hotel.name }}" referrerpolicy="no-referrer"
+                     class="w-10 h-10 rounded-xl object-cover border border-stone/50 flex-shrink-0">
+                {% else %}
+                <div class="w-10 h-10 rounded-xl bg-pine/10 text-pine font-bold flex items-center justify-center flex-shrink-0">{{ hotel.name[0].upper() }}</div>
+                {% endif %}
+                <div>
+                  <div class="font-bold text-charcoal">{{ hotel.name }}</div>
+                  <div class="text-[11px] text-charcoal/55">Host: {{ hotel.host_name or 'Owner' }}</div>
                 </div>
               </div>
             </td>
-
-            <!-- Location -->
-            <td class="py-4 px-4 text-charcoal">
-              <span class="font-semibold">{{ hotel.district }}</span>
+            <td class="px-4 py-3.5">
+              <div class="font-semibold text-charcoal">{{ hotel.district or '—' }}</div>
+              <div class="text-[11px] text-charcoal/55 capitalize">{{ hotel.hotel_type or 'homestay' }}</div>
             </td>
-
-            <!-- Category -->
-            <td class="py-4 px-4">
-              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-pine/10 text-pine">
-                {{ hotel.hotel_type|capitalize }}
+            <td class="px-4 py-3.5 font-semibold text-charcoal">
+              ₹{{ hotel.price_min or 1200 }}{% if hotel.price_max %} – ₹{{ hotel.price_max }}{% endif %}
+            </td>
+            <td class="px-4 py-3.5">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase
+                {% if hotel.status in ('live', 'approved') %}bg-emerald-100 text-emerald-800
+                {% elif hotel.status in ('rejected', 'suspended') %}bg-red-100 text-red-700
+                {% else %}bg-amber-100 text-amber-800{% endif %}">
+                {{ hotel.status }}
               </span>
             </td>
-
-            <!-- Rates -->
-            <td class="py-4 px-4 text-charcoal font-semibold whitespace-nowrap">
-              ₹{{ hotel.price_min }} – ₹{{ hotel.price_max }}
-            </td>
-
-            <!-- Status & Decision Cell (Live HTMX swap) -->
-            <td class="py-4 px-4">
-              {% include 'admin/_hotel_status_cell.html' %}
-            </td>
-
-            <!-- Actions -->
-            <td class="py-4 px-5 text-right whitespace-nowrap">
-              <div class="inline-flex items-center gap-1.5">
-                <a href="{{ url_for('hotels.detail', hotel_id=hotel.id) }}"
-                   target="_blank"
-                   class="px-2.5 py-1.5 rounded-xl border border-stone/60 text-charcoal hover:bg-stone/20 font-semibold text-xs transition-colors inline-flex items-center gap-1">
-                  <span>View</span>
-                  <i data-lucide="external-link" class="w-3 h-3"></i>
-                </a>
-
-                <button type="button"
-                        @click="deleteModal = {{ hotel.id }}; deleteName = '{{ hotel.name|replace('\'', '\\\'') }}'; deleteUrl = '{{ url_for('admin.hotel_delete', hotel_id=hotel.id) }}'; $nextTick(() => { if (window.lucide) lucide.createIcons(); })"
-                        class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition-colors inline-flex items-center gap-1">
-                  <i data-lucide="trash-2" class="w-3 h-3"></i>
-                  <span>Delete</span>
-                </button>
-              </div>
+            <td class="px-4 py-3.5 text-right space-x-1 whitespace-nowrap">
+              <a href="{{ url_for('admin.verification', category='hotel', status='all', open_type='hotel', open_id=hotel.id) }}"
+                 class="px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-charcoal font-bold hover:border-terracotta">Docs</a>
+              <a href="{{ url_for('hotels.detail', hotel_id=hotel.id) }}" target="_blank"
+                 class="px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-charcoal font-semibold">View</a>
+              {% if hotel.status not in ('live', 'approved') %}
+              <form method="POST" action="{{ url_for('admin.hotel_approve', hotel_id=hotel.id) }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-pine text-white font-bold cursor-pointer">Approve</button>
+              </form>
+              {% endif %}
+              <button type="button"
+                      @click="changesModal = true; changesName = {{ hotel.name|tojson }}; changesUrl = '{{ url_for('admin.hotel_request_changes', hotel_id=hotel.id) }}'; adminNote = ''"
+                      class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold cursor-pointer">Changes</button>
+              <button type="button"
+                      @click="deleteModal = true; deleteName = {{ hotel.name|tojson }}; deleteUrl = '{{ url_for('admin.hotel_delete', hotel_id=hotel.id) }}'"
+                      class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 font-bold cursor-pointer">Delete</button>
             </td>
           </tr>
           {% else %}
-          <tr>
-            <td colspan="6" class="py-12 text-center text-charcoal/50">
-              No stays matching the selected status filter.
-            </td>
-          </tr>
+          <tr><td colspan="5" class="px-4 py-10 text-center text-charcoal/55">No homestays or hotels found.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -120,90 +91,32 @@
   </div>
 
   <!-- Request Changes Modal -->
-  <div x-show="activeModal !== null"
-       x-cloak
-       class="fixed inset-0 z-50 overflow-y-auto bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4"
-       @keydown.escape.window="activeModal = null">
-    <div class="bg-surface rounded-3xl border border-stone/60 shadow-hero max-w-md w-full p-6 text-left"
-         @click.away="activeModal = null">
-      
-      <div class="flex items-center justify-between pb-4 border-b border-stone/30 mb-4">
-        <h3 class="font-serif text-lg font-bold text-charcoal">Request Vendor Modifications</h3>
-        <button type="button" @click="activeModal = null" class="text-charcoal/60 hover:text-charcoal">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-          </svg>
-        </button>
-      </div>
-
-      <p class="text-xs text-charcoal/70 leading-relaxed mb-4">
-        Provide clear guidance for the property owner. This note will appear on their vendor dashboard until addressed.
-      </p>
-
-      <form :action="'/admin/hotels/' + activeModal + '/request-changes'" method="POST">
+  <div x-show="changesModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+    <div @click.outside="changesModal = false" class="bg-surface rounded-2xl border border-stone/60 p-6 max-w-md w-full space-y-4">
+      <h3 class="font-serif text-lg font-bold text-charcoal">Request Changes for <span x-text="changesName"></span></h3>
+      <form method="POST" :action="changesUrl" class="space-y-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="mb-4">
-          <label class="block text-xs font-bold text-charcoal mb-1">Required Corrections / Note</label>
-          <textarea name="admin_note"
-                    rows="4"
-                    required
-                    placeholder="e.g., Please upload higher resolution photos of the guest room, or specify whether breakfast is included in the base rate."
-                    class="w-full text-xs rounded-xl border border-stone/70 p-3 focus:outline-hidden focus:border-terracotta focus:ring-1 focus:ring-terracotta"></textarea>
+        <textarea name="admin_note" x-model="adminNote" rows="3" required placeholder="Explain what needs to be updated..."
+                  class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-ivory text-xs"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" @click="changesModal = false" class="px-4 py-2 rounded-xl bg-ivory text-xs font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-terracotta text-white text-xs font-bold cursor-pointer">Send Note</button>
         </div>
-
-        <div class="flex items-center justify-end gap-3 pt-2">
-          <button type="button"
-                  @click="activeModal = null"
-                  class="px-4 py-2 rounded-xl bg-stone/20 text-charcoal text-xs font-semibold hover:bg-stone/40 transition-colors">
-            Cancel
-          </button>
-          <button type="submit"
-                  class="px-5 py-2 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold transition-colors shadow-sm">
-            Send Feedback to Vendor
-          </button>
-        </div>
-      </form>
-
-    </div>
-  </div>
-
-  <!-- Delete Stay Confirmation Modal -->
-  <div x-show="deleteModal !== null"
-       x-cloak
-       class="fixed inset-0 z-50 overflow-y-auto bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4"
-       @keydown.escape.window="deleteModal = null">
-    <div class="bg-surface rounded-3xl border border-stone/60 shadow-hero max-w-md w-full p-6 text-left"
-         @click.away="deleteModal = null">
-      
-      <div class="flex items-center gap-3 pb-4 border-b border-stone/30 mb-4">
-        <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center flex-shrink-0">
-          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
-        </div>
-        <div>
-          <h3 class="font-serif font-bold text-lg text-charcoal">Delete Stay Listing</h3>
-          <p class="text-xs text-charcoal/60">Permanent removal from directory</p>
-        </div>
-      </div>
-
-      <p class="text-xs text-charcoal/80 mb-4 leading-relaxed">
-        Are you sure you want to permanently delete <strong class="text-charcoal" x-text="deleteName"></strong>? This will immediately remove the stay, room options, and all related booking records from the website.
-      </p>
-
-      <form :action="deleteUrl" method="POST" class="flex items-center justify-end gap-3 pt-2">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="button"
-                @click="deleteModal = null"
-                class="px-4 py-2 rounded-xl border border-stone/60 text-xs font-semibold text-charcoal hover:bg-stone/20 transition-colors">
-          Cancel
-        </button>
-        <button type="submit"
-                class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-sm">
-          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-          <span>Confirm Delete</span>
-        </button>
       </form>
     </div>
   </div>
 
+  <!-- Delete Modal -->
+  <div x-show="deleteModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+    <div @click.outside="deleteModal = false" class="bg-surface rounded-2xl border border-stone/60 p-6 max-w-sm w-full space-y-4">
+      <h3 class="font-serif text-lg font-bold text-charcoal">Delete <span x-text="deleteName"></span>?</h3>
+      <p class="text-xs text-charcoal/70">This permanently removes the listing and its bookings.</p>
+      <form method="POST" :action="deleteUrl" class="flex justify-end gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="button" @click="deleteModal = false" class="px-4 py-2 rounded-xl bg-ivory text-xs font-semibold cursor-pointer">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold cursor-pointer">Delete</button>
+      </form>
+    </div>
+  </div>
 </div>
 {% endblock %}

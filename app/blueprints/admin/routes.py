@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import secrets
 from datetime import datetime, timedelta
@@ -850,12 +851,19 @@ def view_private_doc(token):
     if not doc_id:
         abort(403)
     doc = VerificationDocument.query.get_or_404(doc_id)
-    resp = send_from_directory(
-        get_private_doc_dir(),
-        doc.stored_filename,
-        mimetype=doc.mime_type,
-        as_attachment=False
-    )
+    file_path = os.path.join(get_private_doc_dir(), doc.stored_filename)
+    if os.path.isfile(file_path):
+        resp = send_from_directory(
+            get_private_doc_dir(),
+            doc.stored_filename,
+            mimetype=doc.mime_type,
+            as_attachment=False
+        )
+    elif doc.file_data:
+        from flask import Response
+        resp = Response(doc.file_data, mimetype=doc.mime_type)
+    else:
+        abort(404)
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     resp.headers['Cache-Control'] = 'no-store'
     return resp

@@ -73,7 +73,9 @@
                 </button>
               </form>
             </td>
-            <td class="px-4 py-3.5 text-right space-x-1">
+            <td class="px-4 py-3.5 text-right space-x-1 whitespace-nowrap">
+              <a href="{{ url_for('admin.verification', category=r.provider_type, status='all', open_type=r.provider_type, open_id=r.id) }}"
+                 class="px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-charcoal font-bold hover:border-terracotta">Docs</a>
               {% if r.norm_status != 'approved' %}
               <form method="POST" action="{{ url_for('admin.listing_set_status', provider_type=r.provider_type, target_id=r.id) }}" class="inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

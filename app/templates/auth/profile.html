@@ -26,7 +26,7 @@
         <div class="bg-surface rounded-card shadow-card p-6 border border-stone/50 text-center">
           <div id="profile-left-avatar" class="relative w-24 h-24 mx-auto mb-4">
             {% if user.avatar_url %}
-              <img src="{{ user.avatar_url }}" alt="{{ user.name }}" class="w-full h-full rounded-full object-cover border-2 border-stone">
+              <img src="{{ user.avatar_url }}" alt="{{ user.name }}" referrerpolicy="no-referrer" class="w-full h-full rounded-full object-cover border-2 border-stone">
             {% else %}
               <div class="w-full h-full rounded-full bg-sage text-white font-serif font-bold text-3xl flex items-center justify-center">
                 {{ user.name[0] }}
