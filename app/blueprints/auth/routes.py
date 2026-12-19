@@ -789,9 +789,12 @@ def upload_profile_photo():
     else:
         try:
             _, b64_part = saved_url.split(',', 1)
-            thumb = _encode_crisp_jpeg_data_url(base64.b64decode(b64_part), max_size=96, quality=65)
-            if len(thumb) <= 2500:
-                session['user_avatar_url'] = thumb
+            raw_img = base64.b64decode(b64_part)
+            for msize, qual in ((96, 65), (72, 55), (56, 45)):
+                thumb = _encode_crisp_jpeg_data_url(raw_img, max_size=msize, quality=qual)
+                if len(thumb) <= 2500:
+                    session['user_avatar_url'] = thumb
+                    break
         except Exception:
             pass
 
@@ -872,6 +875,7 @@ def profile():
 @bp.route('/logout')
 @login_required
 def logout():
+    session.pop('user_avatar_url', None)
     logout_user()
     flash('You have been logged out securely.', 'info')
     return redirect(url_for('main.index'))
