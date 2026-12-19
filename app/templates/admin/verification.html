@@ -118,23 +118,37 @@
     <div @click.outside="drawerOpen = false"
          class="w-full max-w-2xl bg-surface h-full overflow-y-auto p-6 shadow-2xl flex flex-col justify-between">
       <div class="space-y-5" x-if="activeItem">
-        <div class="flex items-start justify-between border-b border-stone/40 pb-4">
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-terracotta" x-text="activeItem.provider_type.replace('_', ' ') + ' #' + activeItem.id"></span>
-            <h2 class="font-serif text-2xl font-bold text-charcoal" x-text="activeItem.name"></h2>
-            <p class="text-xs text-charcoal/60" x-text="activeItem.user_name + ' · ' + activeItem.user_email + ' · ' + activeItem.district"></p>
+        <div class="flex items-start justify-between border-b border-stone/40 pb-4 gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <template x-if="activeItem.preview_image">
+              <img :src="activeItem.preview_image" :alt="activeItem.name" referrerpolicy="no-referrer"
+                   class="w-12 h-12 rounded-2xl object-cover border border-stone/50 flex-shrink-0">
+            </template>
+            <div class="min-w-0">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-terracotta" x-text="activeItem.provider_type.replace('_', ' ') + ' #' + activeItem.id"></span>
+              <h2 class="font-serif text-2xl font-bold text-charcoal truncate" x-text="activeItem.name"></h2>
+              <p class="text-xs text-charcoal/60 truncate" x-text="activeItem.user_name + (activeItem.user_email ? ' · ' + activeItem.user_email : '') + (activeItem.user_phone ? ' · ' + activeItem.user_phone : '') + (activeItem.district ? ' · ' + activeItem.district : '')"></p>
+            </div>
           </div>
-          <button type="button" @click="drawerOpen = false" class="p-2 rounded-xl hover:bg-ivory text-charcoal/60 cursor-pointer">&times;</button>
+          <button type="button" @click="drawerOpen = false" class="p-2 rounded-xl hover:bg-ivory text-charcoal/60 cursor-pointer flex-shrink-0">&times;</button>
         </div>
 
         <!-- Private Document Viewer (Zoomable Image / PDF Preview) -->
         <div class="bg-ivory rounded-2xl border border-stone/60 p-4 space-y-3">
           <div class="flex items-center justify-between flex-wrap gap-2">
             <span class="text-xs font-bold text-charcoal">Private Verification Document (Signed 5-min URL)</span>
-            <div class="flex items-center gap-1.5 text-xs" x-show="currentDoc() && currentDoc().mime_type !== 'application/pdf'">
-              <button type="button" @click="docZoom = Math.max(0.5, docZoom - 0.25)" class="px-2 py-1 rounded bg-surface border border-stone/60 cursor-pointer">-</button>
-              <span class="font-semibold" x-text="Math.round(docZoom * 100) + '%'"></span>
-              <button type="button" @click="docZoom = Math.min(3, docZoom + 0.25)" class="px-2 py-1 rounded bg-surface border border-stone/60 cursor-pointer">+</button>
+            <div class="flex items-center gap-1.5 text-xs" x-show="currentDoc()">
+              <template x-if="currentDoc() && currentDoc().mime_type !== 'application/pdf'">
+                <div class="flex items-center gap-1.5">
+                  <button type="button" @click="docZoom = Math.max(0.5, docZoom - 0.25)" class="px-2 py-1 rounded bg-surface border border-stone/60 cursor-pointer">-</button>
+                  <span class="font-semibold" x-text="Math.round(docZoom * 100) + '%'"></span>
+                  <button type="button" @click="docZoom = Math.min(3, docZoom + 0.25)" class="px-2 py-1 rounded bg-surface border border-stone/60 cursor-pointer">+</button>
+                </div>
+              </template>
+              <a :href="currentDoc() ? currentDoc().signed_url : '#'" target="_blank" rel="noopener"
+                 class="px-2.5 py-1 rounded bg-pine text-white font-semibold hover:bg-charcoal transition-colors">
+                Open Full
+              </a>
             </div>
           </div>
 

@@ -698,6 +698,20 @@ def _serialize_verification_item(provider_type, obj):
         }
         for d in docs
     ]
+    legacy_doc_url = getattr(obj, 'id_document_url', '') or ''
+    if not doc_payloads and legacy_doc_url:
+        is_pdf = legacy_doc_url.lower().endswith('.pdf')
+        doc_payloads.append({
+            'id': f'legacy-{provider_type}-{obj.id}',
+            'doc_type': 'id_document',
+            'original_filename': legacy_doc_url.split('/')[-1] or 'Uploaded Document',
+            'mime_type': 'application/pdf' if is_pdf else 'image/jpeg',
+            'file_size': 0,
+            'status': getattr(obj, 'verification_status', 'pending') or 'pending',
+            'signed_url': legacy_doc_url,
+            'created_at': obj.created_at.strftime('%d %b %Y') if getattr(obj, 'created_at', None) else '',
+        })
+    preview_image = getattr(obj, 'cover_image_url', '') or getattr(obj, 'profile_image', '') or ''
     return {
         'provider_type': provider_type,
         'id': obj.id,
@@ -710,7 +724,9 @@ def _serialize_verification_item(provider_type, obj):
         'featured': bool(getattr(obj, 'featured', False)),
         'user_name': user.name if user else 'Unlinked',
         'user_email': user.email if user else '',
+        'user_phone': user.phone_number if user and user.phone_number else '',
         'user_id': uid,
+        'preview_image': preview_image,
         'created_at': obj.created_at.strftime('%d %b %Y') if getattr(obj, 'created_at', None) else '—',
         'docs': doc_payloads,
     }
