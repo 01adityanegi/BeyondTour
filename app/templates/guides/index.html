@@ -99,7 +99,7 @@
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
       {% for guide in guides %}
       {% set gallery_list = guide.gallery_images|from_json if (guide.gallery_images and guide.gallery_images|from_json) else [] %}
-      {% set banner_img = gallery_list[1] if gallery_list|length > 1 else (gallery_list[0] if gallery_list|length > 0 else '/static/images/hero.jpg') %}
+      {% set banner_img = gallery_list[1] if gallery_list|length > 1 else (gallery_list[0] if gallery_list|length > 0 else '/static/images/destinations/kausani.jpg') %}
       <div class="group bg-surface rounded-2xl overflow-hidden shadow-card card-hover border border-stone/40 flex flex-col justify-between transition-all duration-300 hover:shadow-xl hover:border-terracotta/40">
         <div>
           <!-- Scenic Header Banner (Compact & Elegant) -->
@@ -137,8 +137,9 @@
             <div class="relative group/dp">
               <a href="{{ url_for('guides.detail', guide_id=guide.id) }}" class="block">
                 <div class="w-20 h-20 sm:w-22 sm:h-22 rounded-full ring-4 ring-surface shadow-md overflow-hidden bg-stone/20 border border-stone/30 transition-transform duration-300 group-hover/dp:scale-105">
-                  <img src="{{ guide.profile_image or '/static/images/hero.jpg' }}"
+                  <img src="{{ guide.profile_image or '/static/images/logo.png' }}"
                        alt="{{ guide.name }}"
+                       onerror="this.onerror=null;this.src='/static/images/logo.png';"
                        class="w-full h-full object-cover object-top"
                        loading="lazy">
                 </div>
