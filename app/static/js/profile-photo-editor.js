@@ -31,18 +31,27 @@ function profilePhotoEditor(initialUrl) {
     handleFileSelect(e) {
       const file = e.target?.files?.[0];
       if (file) this.loadFile(file);
+      if (e.target) e.target.value = '';
     },
 
     loadFile(file) {
       this.errorMsg = '';
       this.statusMsg = '';
-      if (!file.type || !file.type.startsWith('image/')) {
+      const hasImageMime = file.type && file.type.startsWith('image/');
+      const hasImageExt = /\.(jpe?g|png|webp|gif|bmp)$/i.test(file.name || '');
+      if (!hasImageMime && !hasImageExt) {
         this.errorMsg = 'Please select a valid image file (JPG, PNG, or WEBP).';
         return;
       }
       const reader = new FileReader();
+      reader.onerror = () => {
+        this.errorMsg = 'Could not read the selected image file.';
+      };
       reader.onload = (ev) => {
         const image = new Image();
+        image.onerror = () => {
+          this.errorMsg = 'Unsupported or corrupted image file. Please try JPG, PNG, or WEBP.';
+        };
         image.onload = () => {
           this.img = image;
           this.resetTransform();
@@ -97,18 +106,24 @@ function profilePhotoEditor(initialUrl) {
       this.isPanning = false;
     },
 
-    renderToCanvas(canvas, size) {
+    renderToCanvas(canvas, size, displaySize) {
       if (!this.img || !canvas) return;
       const ctx = canvas.getContext('2d');
       canvas.width = size;
       canvas.height = size;
+      if (displaySize) {
+        canvas.style.width = `${displaySize}px`;
+        canvas.style.height = `${displaySize}px`;
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.clearRect(0, 0, size, size);
       ctx.fillStyle = '#F7F3EC';
       ctx.fillRect(0, 0, size, size);
 
       const scaleFactor = size / this.canvasSize;
-      const iw = this.img.width;
-      const ih = this.img.height;
+      const iw = this.img.naturalWidth || this.img.width;
+      const ih = this.img.naturalHeight || this.img.height;
       const baseScale = Math.max(size / iw, size / ih);
       const drawScale = baseScale * this.zoom;
 
@@ -123,7 +138,8 @@ function profilePhotoEditor(initialUrl) {
     drawCanvas() {
       const canvas = this.$refs.cropCanvas;
       if (!canvas) return;
-      this.renderToCanvas(canvas, this.canvasSize);
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      this.renderToCanvas(canvas, Math.round(this.canvasSize * dpr), this.canvasSize);
     },
 
     async applyAndSave() {
@@ -133,8 +149,8 @@ function profilePhotoEditor(initialUrl) {
       this.statusMsg = '';
 
       const outCanvas = document.createElement('canvas');
-      this.renderToCanvas(outCanvas, 400);
-      const dataUrl = outCanvas.toDataURL('image/jpeg', 0.9);
+      this.renderToCanvas(outCanvas, 640);
+      const dataUrl = outCanvas.toDataURL('image/jpeg', 0.92);
 
       const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 

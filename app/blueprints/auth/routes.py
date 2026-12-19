@@ -636,22 +636,70 @@ def resend_verification():
     return redirect(request.referrer or url_for('main.index'))
 
 
-def _save_avatar_data_url(data_url: str, user_id: int) -> str | None:
-    """Decode a base64 image data URL and save it under static/uploads/avatars."""
+def _encode_crisp_jpeg_data_url(raw_bytes: bytes, max_size: int = 640, quality: int = 90) -> str:
+    """Validate and re-encode image bytes into a crisp, compact JPEG data URL."""
+    import io
+    from PIL import Image, ImageOps
+
+    img = Image.open(io.BytesIO(raw_bytes))
+    img = ImageOps.exif_transpose(img)
+    if img.mode in ('RGBA', 'LA', 'P'):
+        bg = Image.new('RGB', img.size, (247, 243, 236))
+        if img.mode == 'P':
+            img = img.convert('RGBA')
+        bg.paste(img, mask=img.split()[-1] if 'A' in img.getbands() else None)
+        img = bg
+    elif img.mode != 'RGB':
+        img = img.convert('RGB')
+
+    img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, format='JPEG', quality=quality, optimize=True)
+    b64 = base64.b64encode(buf.getvalue()).decode('ascii')
+    return f"data:image/jpeg;base64,{b64}"
+
+
+def _save_avatar_bytes(raw_bytes: bytes, ext: str, user_id: int) -> str | None:
+    """Save avatar locally when writable, or return a crisp data URL on Vercel/read-only FS."""
+    if not raw_bytes:
+        return None
+    try:
+        # Always validate that the bytes are a real image
+        data_url = _encode_crisp_jpeg_data_url(raw_bytes)
+    except Exception:
+        current_app.logger.exception('Invalid avatar image bytes')
+        return None
+
+    # On Vercel (serverless, read-only /var/task), store the compact data URL directly in DB
+    if os.environ.get('VERCEL'):
+        return data_url
+
+    try:
+        upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'avatars')
+        os.makedirs(upload_dir, exist_ok=True)
+        safe_ext = ext if ext in ('jpg', 'jpeg', 'png', 'webp') else 'jpg'
+        filename = f"user_{user_id}_{int(datetime.utcnow().timestamp())}.{safe_ext}"
+        filepath = os.path.join(upload_dir, filename)
+        with open(filepath, 'wb') as f:
+            f.write(raw_bytes)
+        return f"/static/uploads/avatars/{filename}"
+    except OSError:
+        # Read-only filesystem fallback
+        return data_url
+
+
+def _save_avatar_data_url(data_url, user_id):
+    """Decode a base64 image data URL and save it locally or as a validated data URL on Vercel."""
     if not data_url or not data_url.startswith('data:image/'):
         return None
     try:
         header, b64_data = data_url.split(',', 1)
-        ext = 'png' if 'image/png' in header else 'jpg'
+        mime_part = header.split(';', 1)[0].replace('data:image/', '').lower()
+        ext = 'png' if mime_part == 'png' else ('webp' if mime_part == 'webp' else 'jpg')
         raw = base64.b64decode(b64_data)
-        upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'avatars')
-        os.makedirs(upload_dir, exist_ok=True)
-        filename = f"user_{user_id}_{int(datetime.utcnow().timestamp())}.{ext}"
-        filepath = os.path.join(upload_dir, filename)
-        with open(filepath, 'wb') as f:
-            f.write(raw)
-        return f"/static/uploads/avatars/{filename}"
+        return _save_avatar_bytes(raw, ext, user_id)
     except Exception:
+        current_app.logger.exception('Failed to parse avatar data URL')
         return None
 
 
@@ -680,14 +728,13 @@ def upload_profile_photo():
             return jsonify({'success': False, 'error': 'Invalid image data.'}), 400
     elif 'photo' in request.files and request.files['photo'].filename:
         f = request.files['photo']
-        ext = os.path.splitext(f.filename)[1].lower() or '.jpg'
-        if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
+        ext = os.path.splitext(f.filename)[1].lower().lstrip('.') or 'jpg'
+        if ext not in ('jpg', 'jpeg', 'png', 'webp'):
             return jsonify({'success': False, 'error': 'Unsupported file type.'}), 400
-        upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'avatars')
-        os.makedirs(upload_dir, exist_ok=True)
-        filename = f"user_{current_user.id}_{int(datetime.utcnow().timestamp())}{ext}"
-        f.save(os.path.join(upload_dir, filename))
-        saved_url = f"/static/uploads/avatars/{filename}"
+        raw_bytes = f.read()
+        saved_url = _save_avatar_bytes(raw_bytes, ext, current_user.id)
+        if not saved_url:
+            return jsonify({'success': False, 'error': 'Invalid image data.'}), 400
     else:
         return jsonify({'success': False, 'error': 'No photo provided.'}), 400
 
