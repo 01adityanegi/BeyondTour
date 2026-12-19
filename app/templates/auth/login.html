@@ -40,6 +40,9 @@
       <div class="flex justify-center mb-6">
         <form action="{{ url_for('auth.google_auth') }}" method="POST">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if request.args.get('next') %}
+          <input type="hidden" name="next" value="{{ request.args.get('next') }}">
+          {% endif %}
           <button type="submit"
                   title="Continue with Google"
                   aria-label="Continue with Google"

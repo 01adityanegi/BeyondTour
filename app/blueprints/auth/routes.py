@@ -3,7 +3,10 @@ import json
 import os
 import random
 import re
+import secrets
 from datetime import datetime, timedelta
+from urllib.parse import urlencode, urljoin, urlparse
+import requests
 from flask import render_template, redirect, url_for, flash, request, session, jsonify, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash
@@ -425,32 +428,162 @@ def signup_taxi_driver():
 
 
 # ---------------------------------------------------------------------------
-# Google OAuth Simulation / Firebase Callback
+# Google OAuth 2.0 (OpenID Connect)
 # ---------------------------------------------------------------------------
+GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
+GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
+GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo'
+
+
+def _is_safe_redirect_url(target):
+    """Ensure post-login redirect targets stay on the same host."""
+    if not target:
+        return False
+    ref_url = urlparse(request.host_url)
+    test_url = urlparse(urljoin(request.host_url, target))
+    return test_url.scheme in ('http', 'https') and ref_url.netloc == test_url.netloc
+
+
+def _get_google_redirect_uri():
+    configured = current_app.config.get('GOOGLE_REDIRECT_URI', '').strip()
+    if configured:
+        return configured
+    return url_for('auth.google_callback', _external=True)
+
+
 @bp.route('/google', methods=['POST', 'GET'])
+@limiter.limit("20 per minute")
 def google_auth():
-    """Google OAuth / Firebase Token handler."""
-    # Simulate Google OAuth one-click login for demo
-    email = request.form.get('email') or request.args.get('email', 'google_traveler@beyondtour.in')
-    name = request.form.get('name') or request.args.get('name', 'Himalayan Explorer')
-    
+    """Initiate real Google OAuth 2.0 authentication flow."""
+    client_id = current_app.config.get('GOOGLE_CLIENT_ID', '').strip()
+    client_secret = current_app.config.get('GOOGLE_CLIENT_SECRET', '').strip()
+
+    if not client_id or not client_secret:
+        flash(
+            'Google Sign-In is not configured on this server. '
+            'Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.',
+            'warning',
+        )
+        return redirect(url_for('auth.login'))
+
+    state = secrets.token_urlsafe(32)
+    session['google_oauth_state'] = state
+
+    next_page = request.form.get('next') or request.args.get('next') or ''
+    if _is_safe_redirect_url(next_page):
+        session['google_oauth_next'] = next_page
+    else:
+        session.pop('google_oauth_next', None)
+
+    params = {
+        'client_id': client_id,
+        'redirect_uri': _get_google_redirect_uri(),
+        'response_type': 'code',
+        'scope': 'openid email profile',
+        'state': state,
+        'access_type': 'online',
+        'prompt': 'select_account',
+    }
+    return redirect(f"{GOOGLE_AUTH_URL}?{urlencode(params)}")
+
+
+@bp.route('/google/callback', methods=['GET'])
+@limiter.limit("30 per minute")
+def google_callback():
+    """Handle Google OAuth 2.0 callback, exchange code, and sign in or create user."""
+    oauth_error = request.args.get('error')
+    if oauth_error:
+        flash('Google sign-in was cancelled or denied.', 'info')
+        return redirect(url_for('auth.login'))
+
+    expected_state = session.pop('google_oauth_state', None)
+    returned_state = request.args.get('state')
+    if not expected_state or not returned_state or not secrets.compare_digest(expected_state, returned_state):
+        flash('Invalid Google OAuth state. Please try signing in again.', 'danger')
+        return redirect(url_for('auth.login'))
+
+    code = request.args.get('code')
+    if not code:
+        flash('Authorization code missing from Google response.', 'danger')
+        return redirect(url_for('auth.login'))
+
+    client_id = current_app.config.get('GOOGLE_CLIENT_ID', '').strip()
+    client_secret = current_app.config.get('GOOGLE_CLIENT_SECRET', '').strip()
+    if not client_id or not client_secret:
+        flash('Google Sign-In is not configured on this server.', 'warning')
+        return redirect(url_for('auth.login'))
+
+    try:
+        token_resp = requests.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                'code': code,
+                'client_id': client_id,
+                'client_secret': client_secret,
+                'redirect_uri': _get_google_redirect_uri(),
+                'grant_type': 'authorization_code',
+            },
+            timeout=10,
+        )
+        token_data = token_resp.json() if token_resp.ok else {}
+    except Exception:
+        current_app.logger.exception('Google OAuth token exchange failed')
+        flash('Could not connect to Google to complete sign-in. Please try again.', 'danger')
+        return redirect(url_for('auth.login'))
+
+    access_token = token_data.get('access_token')
+    if not access_token:
+        flash('Google authentication failed while exchanging authorization code.', 'danger')
+        return redirect(url_for('auth.login'))
+
+    try:
+        userinfo_resp = requests.get(
+            GOOGLE_USERINFO_URL,
+            headers={'Authorization': f'Bearer {access_token}'},
+            timeout=10,
+        )
+        userinfo = userinfo_resp.json() if userinfo_resp.ok else {}
+    except Exception:
+        current_app.logger.exception('Google OAuth userinfo fetch failed')
+        flash('Could not retrieve your Google profile. Please try again.', 'danger')
+        return redirect(url_for('auth.login'))
+
+    email = (userinfo.get('email') or '').strip().lower()
+    email_verified = bool(userinfo.get('email_verified'))
+    if not email or not email_verified:
+        flash('Your Google account must have a verified email address.', 'danger')
+        return redirect(url_for('auth.login'))
+
+    name = (userinfo.get('name') or '').strip() or email.split('@')[0]
+    avatar_url = (userinfo.get('picture') or '').strip()
+
     user = User.query.filter_by(email=email).first()
-    if not user:
+    if user:
+        if not user.is_active_account:
+            flash('Your account is currently suspended. Please contact support.', 'danger')
+            return redirect(url_for('auth.login'))
+        user.email_verified = True
+        user.last_active_at = datetime.utcnow()
+        if avatar_url and (not user.avatar_url or user.auth_provider == 'google'):
+            user.avatar_url = avatar_url
+        db.session.commit()
+    else:
         user = User(
             name=name,
             email=email,
             role='tourist',
             auth_provider='google',
             email_verified=True,
-            avatar_url='https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80',
-            interests='["trekking", "heritage", "photography"]'
+            avatar_url=avatar_url or None,
+            interests='["trekking", "heritage", "photography"]',
         )
         db.session.add(user)
         db.session.commit()
 
     login_user(user, remember=True)
+    next_page = session.pop('google_oauth_next', None)
     flash(f'Signed in with Google as {user.name}!', 'success')
-    return redirect(url_for('main.index'))
+    return _post_login_redirect(user, next_page)
 
 
 # ---------------------------------------------------------------------------

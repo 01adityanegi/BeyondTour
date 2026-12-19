@@ -39,6 +39,9 @@ class Config:
 
     GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
     GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
+    GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+    GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '')
+    GOOGLE_REDIRECT_URI = os.environ.get('GOOGLE_REDIRECT_URI', '')
     CLOUDINARY_URL = os.environ.get('CLOUDINARY_URL', '')
 
 
