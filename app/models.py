@@ -74,8 +74,6 @@ class Destination(BaseModel):
     description = db.Column(db.Text)
     cover_image_url = db.Column(db.String(500))
     gallery_images = db.Column(db.Text)  # JSON array of URLs
-    promo_video_url = db.Column(db.Text)
-    gallery_images = db.Column(db.Text)  # JSON array of URLs
     altitude_m = db.Column(db.Integer)
     best_time = db.Column(db.String(200))
     featured = db.Column(db.Boolean, default=False)
