@@ -189,10 +189,16 @@ def _ensure_sqlite_columns():
             ],
             'hotels': [
                 ('rejection_reason', 'TEXT'),
+                ('promo_video_url', 'TEXT'),
             ],
             'guides': [
                 ('featured', 'BOOLEAN DEFAULT 0'),
                 ('rejection_reason', 'TEXT'),
+                ('promo_video_url', 'TEXT'),
+            ],
+            'local_businesses': [
+                ('gallery_images', 'TEXT'),
+                ('promo_video_url', 'TEXT'),
             ],
             'taxi_drivers': [
                 ('featured', 'BOOLEAN DEFAULT 0'),

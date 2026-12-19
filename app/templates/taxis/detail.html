@@ -6,8 +6,10 @@
   window.__TAXI_BOOKED_DATES__ = {{ booked_dates | tojson }};
   function publicTaxiCalendar(bookedDates) {
     const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     return {
       bookedDates: Array.isArray(bookedDates) ? bookedDates : [],
+      todayIso,
       year: now.getFullYear(),
       month: now.getMonth(),
       selectedIso: null,
@@ -23,14 +25,20 @@
         for (let i = 0; i < firstDay; i++) out.push({ empty: true });
         for (let d = 1; d <= daysInMonth; d++) {
           const iso = `${this.year}-${String(this.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          out.push({ empty: false, day: d, iso, booked: this.bookedDates.includes(iso) });
+          out.push({
+            empty: false,
+            day: d,
+            iso,
+            booked: this.bookedDates.includes(iso),
+            past: iso < this.todayIso
+          });
         }
         return out;
       },
       bookedCountInMonth() { return this.cells().filter(c => !c.empty && c.booked).length; },
-      freeCountInMonth() { return this.cells().filter(c => !c.empty && !c.booked).length; },
+      freeCountInMonth() { return this.cells().filter(c => !c.empty && !c.booked && !c.past).length; },
       selectDay(cell) {
-        if (!cell.booked) {
+        if (!cell.booked && !cell.past) {
           this.selectedIso = cell.iso;
           this.startDate = cell.iso;
           this.endDate = cell.iso;
@@ -257,8 +265,8 @@
               <div>
                 <template x-if="cell.empty"><div class="py-2"></div></template>
                 <template x-if="!cell.empty">
-                  <button type="button" @click="selectDay(cell)" :disabled="cell.booked"
-                          :class="cell.booked ? 'bg-red-100 text-red-700 border border-red-300 font-semibold cursor-not-allowed line-through' : (selectedIso === cell.iso ? 'bg-terracotta text-white font-bold shadow-sm' : 'bg-ivory hover:bg-stone/50 text-charcoal font-medium cursor-pointer')"
+                  <button type="button" @click="selectDay(cell)" :disabled="cell.booked || cell.past"
+                          :class="cell.booked ? 'bg-red-100 text-red-700 border border-red-300 font-semibold cursor-not-allowed line-through' : (cell.past ? 'bg-stone/20 text-charcoal/30 cursor-not-allowed' : (selectedIso === cell.iso ? 'bg-terracotta text-white font-bold shadow-sm' : 'bg-ivory hover:bg-stone/50 text-charcoal font-medium cursor-pointer'))"
                           class="w-full py-2 rounded-lg text-xs transition-colors flex items-center justify-center"
                           x-text="cell.day"></button>
                 </template>
@@ -308,11 +316,11 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-charcoal mb-1">Pickup Date *</label>
-            <input type="date" name="start_date" x-model="startDate" @change="syncAdv()" required class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
+            <input type="date" name="start_date" x-model="startDate" :min="new Date().toISOString().split('T')[0]" @change="syncAdv()" required class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
           </div>
           <div>
             <label class="block text-xs font-semibold text-charcoal mb-1">Return Date</label>
-            <input type="date" name="end_date" x-model="endDate" @change="syncAdv()" class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
+            <input type="date" name="end_date" x-model="endDate" :min="startDate || new Date().toISOString().split('T')[0]" @change="syncAdv()" class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">

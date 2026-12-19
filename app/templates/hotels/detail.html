@@ -113,6 +113,25 @@
         </div>
         {% endif %}
 
+        {% if hotel.promo_video_url %}
+        <div class="bg-white rounded-card shadow-card p-6 border border-stone/40">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-serif text-xl font-bold text-charcoal flex items-center gap-2">
+              <i data-lucide="video" class="w-5 h-5 text-terracotta"></i>
+              <span>Promo Video</span>
+            </h2>
+          </div>
+          {% if hotel.promo_video_url.startswith('data:video/') or '/static/uploads/videos/' in hotel.promo_video_url or hotel.promo_video_url.endswith(('.mp4', '.webm', '.mov')) %}
+          <video src="{{ hotel.promo_video_url }}" controls playsinline class="w-full max-h-[420px] rounded-2xl bg-black border border-stone/40"></video>
+          {% else %}
+          <a href="{{ hotel.promo_video_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta-hover transition-colors">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>
+            <span>Watch Promotional Video</span>
+          </a>
+          {% endif %}
+        </div>
+        {% endif %}
+
         <!-- Real Guest Reviews Section -->
         <div class="bg-white rounded-card shadow-card p-6 border border-stone/40">
           <div class="flex items-center justify-between mb-6 pb-4 border-b border-stone/30">

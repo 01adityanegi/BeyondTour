@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import base64
@@ -7,7 +8,7 @@ from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from app.blueprints.business_dashboard import bp
 from app.extensions import db
-from app.models import Hotel, Guide, Booking, Review, Destination, AuditLog, CultureEntry
+from app.models import Hotel, Guide, LocalBusiness, Booking, Review, Destination, AuditLog, CultureEntry
 
 
 def slugify(text):
@@ -47,8 +48,9 @@ def index():
     ).order_by(Booking.created_at.desc()).limit(10).all() if hotel_ids else []
     total_revenue = sum((b.net_payout if b.net_payout else b.total_amount or 0) for b in recent_bookings if b.status == 'confirmed')
 
-    # Also check if user has a guide profile
+    # Also check if user has a guide profile or local business
     guide = Guide.query.filter(db.or_(Guide.user_id == current_user.id, Guide.name == current_user.name)).first()
+    businesses = LocalBusiness.query.filter_by(user_id=current_user.id).all()
     festivals = []
     if guide:
         festivals = CultureEntry.query.filter_by(guide_id=guide.id).order_by(CultureEntry.created_at.desc()).all()
@@ -62,6 +64,7 @@ def index():
         title='Vendor Dashboard — Beyond Tour',
         hotels=hotels,
         guide=guide,
+        businesses=businesses,
         festivals=festivals,
         bookings=recent_bookings,
         total_revenue=total_revenue
@@ -189,6 +192,165 @@ def hotel_autosave(hotel_id):
     return jsonify({'error': 'Field not recognized'}), 400
 
 
+def _save_promo_photo_bytes(raw_bytes: bytes, prefix: str, target_id: int, ext: str = 'jpg') -> str | None:
+    """Validate & optimize promo photo; save locally or return crisp data URL on Vercel."""
+    if not raw_bytes:
+        return None
+    try:
+        import io
+        from PIL import Image, ImageOps
+
+        img = Image.open(io.BytesIO(raw_bytes))
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ('RGBA', 'LA', 'P'):
+            bg = Image.new('RGB', img.size, (247, 243, 236))
+            if img.mode == 'P':
+                img = img.convert('RGBA')
+            bg.paste(img, mask=img.split()[-1] if 'A' in img.getbands() else None)
+            img = bg
+        elif img.mode != 'RGB':
+            img = img.convert('RGB')
+
+        img.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, format='JPEG', quality=90, optimize=True)
+        optimized_bytes = buf.getvalue()
+        data_url = f"data:image/jpeg;base64,{base64.b64encode(optimized_bytes).decode('ascii')}"
+    except Exception:
+        current_app.logger.exception('Invalid promo photo bytes')
+        return None
+
+    if os.environ.get('VERCEL'):
+        return data_url
+
+    try:
+        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'promos')
+        os.makedirs(upload_folder, exist_ok=True)
+        filename = f"{prefix}_{target_id}_{int(datetime.utcnow().timestamp())}_{os.urandom(3).hex()}.jpg"
+        with open(os.path.join(upload_folder, filename), 'wb') as f:
+            f.write(optimized_bytes)
+        return f"/static/uploads/promos/{filename}"
+    except OSError:
+        return data_url
+
+
+def _save_promo_video_bytes(raw_bytes: bytes, prefix: str, target_id: int, ext: str = 'mp4') -> tuple[str | None, str | None]:
+    """Save promo video locally or as data URL on Vercel (up to 3.5 MB). Returns (url, error)."""
+    if not raw_bytes:
+        return None, 'Empty video file.'
+    safe_ext = ext.lower().lstrip('.')
+    if safe_ext not in ('mp4', 'webm', 'mov'):
+        return None, 'Unsupported video format. Please upload MP4, WEBM, or MOV.'
+
+    mime = 'video/webm' if safe_ext == 'webm' else ('video/quicktime' if safe_ext == 'mov' else 'video/mp4')
+    if os.environ.get('VERCEL'):
+        if len(raw_bytes) > 3.5 * 1024 * 1024:
+            return None, 'Video file exceeds 3.5 MB serverless limit. Please paste a YouTube or video URL instead.'
+        b64 = base64.b64encode(raw_bytes).decode('ascii')
+        return f"data:{mime};base64,{b64}", None
+
+    try:
+        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'videos')
+        os.makedirs(upload_folder, exist_ok=True)
+        filename = f"{prefix}_{target_id}_{int(datetime.utcnow().timestamp())}_{os.urandom(3).hex()}.{safe_ext}"
+        with open(os.path.join(upload_folder, filename), 'wb') as f:
+            f.write(raw_bytes)
+        return f"/static/uploads/videos/{filename}", None
+    except OSError:
+        if len(raw_bytes) > 3.5 * 1024 * 1024:
+            return None, 'Filesystem is read-only and video exceeds 3.5 MB. Please paste a YouTube or video URL.'
+        b64 = base64.b64encode(raw_bytes).decode('ascii')
+        return f"data:{mime};base64,{b64}", None
+
+
+def _load_owned_target(target_type: str, target_id: int):
+    """Return (obj, gallery_attr, cover_attr) if current_user owns the target."""
+    if target_type == 'hotel':
+        obj = Hotel.query.get_or_404(target_id)
+        if obj.owner_id != current_user.id and current_user.role != 'admin':
+            abort(403)
+        return obj, 'images', 'cover_image_url'
+    if target_type == 'guide':
+        obj = Guide.query.get_or_404(target_id)
+        if obj.user_id != current_user.id and obj.name != current_user.name and current_user.role != 'admin':
+            abort(403)
+        return obj, 'gallery_images', 'profile_image'
+    if target_type == 'local_business':
+        obj = LocalBusiness.query.get_or_404(target_id)
+        if obj.user_id != current_user.id and current_user.role != 'admin':
+            abort(403)
+        return obj, 'gallery_images', 'cover_image_url'
+    abort(400)
+
+
+@bp.route('/promo/upload', methods=['POST'])
+@login_required
+def promo_upload():
+    """Upload promotional photos and/or video for Homestays, Guides, or Local Businesses."""
+    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'admin']:
+        return jsonify({'success': False, 'error': 'Business account required.'}), 403
+
+    target_type = (request.form.get('target_type') or '').strip()
+    target_id = request.form.get('target_id', type=int)
+    if not target_type or not target_id:
+        return jsonify({'success': False, 'error': 'Please select a listing to promote.'}), 400
+
+    obj, gallery_attr, cover_attr = _load_owned_target(target_type, target_id)
+
+    # Parse existing gallery
+    raw_gallery = getattr(obj, gallery_attr)
+    try:
+        gallery = json.loads(raw_gallery) if raw_gallery and raw_gallery.strip().startswith('[') else []
+    except Exception:
+        gallery = []
+
+    uploaded_photos = []
+    for f in request.files.getlist('photos'):
+        if not f or not f.filename:
+            continue
+        ext = os.path.splitext(f.filename)[1].lower().lstrip('.') or 'jpg'
+        if ext not in ('jpg', 'jpeg', 'png', 'webp'):
+            return jsonify({'success': False, 'error': f'Unsupported photo format: {f.filename}'}), 400
+        saved_url = _save_promo_photo_bytes(f.read(), target_type, target_id, ext)
+        if not saved_url:
+            return jsonify({'success': False, 'error': f'Invalid image file: {f.filename}'}), 400
+        gallery.append(saved_url)
+        uploaded_photos.append(saved_url)
+        if not getattr(obj, cover_attr):
+            setattr(obj, cover_attr, saved_url)
+
+    if uploaded_photos:
+        setattr(obj, gallery_attr, json.dumps(gallery))
+
+    saved_video_url = None
+    video_url_input = (request.form.get('video_url') or '').strip()
+    video_file = request.files.get('video')
+
+    if video_file and video_file.filename:
+        v_ext = os.path.splitext(video_file.filename)[1].lower().lstrip('.')
+        saved_video_url, v_err = _save_promo_video_bytes(video_file.read(), target_type, target_id, v_ext)
+        if v_err:
+            return jsonify({'success': False, 'error': v_err}), 400
+        obj.promo_video_url = saved_video_url
+    elif video_url_input:
+        if not (video_url_input.startswith('https://') or video_url_input.startswith('http://')):
+            return jsonify({'success': False, 'error': 'Video URL must start with http:// or https://'}), 400
+        obj.promo_video_url = video_url_input
+        saved_video_url = video_url_input
+
+    if not uploaded_photos and not saved_video_url:
+        return jsonify({'success': False, 'error': 'Please choose at least one photo or video to upload.'}), 400
+
+    db.session.commit()
+    log_audit('update', target_type, target_id, f"Uploaded promo media (photos={len(uploaded_photos)}, video={bool(saved_video_url)})")
+    return jsonify({
+        'success': True,
+        'photos': uploaded_photos,
+        'gallery': gallery,
+        'promo_video_url': obj.promo_video_url,
+    })
+
+
 @bp.route('/hotel/<int:hotel_id>/upload-photo', methods=['POST'])
 @login_required
 def hotel_upload_photo(hotel_id):
@@ -202,20 +364,16 @@ def hotel_upload_photo(hotel_id):
 
     data_url = data['data_url']
     try:
-        # Save base64 image data to static uploads
         header, encoded = data_url.split(',', 1)
         image_data = base64.b64decode(encoded)
         ext = 'webp' if 'webp' in header else 'jpg'
-        filename = f"hotel_{hotel.id}_{int(datetime.utcnow().timestamp())}.{ext}"
-        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads')
-        os.makedirs(upload_folder, exist_ok=True)
-        file_path = os.path.join(upload_folder, filename)
-        with open(file_path, 'wb') as f:
-            f.write(image_data)
+        saved_url = _save_promo_photo_bytes(image_data, 'hotel', hotel.id, ext)
+        if not saved_url:
+            return jsonify({'error': 'Invalid image data'}), 400
 
-        hotel.cover_image_url = f"/static/uploads/{filename}"
+        hotel.cover_image_url = saved_url
         db.session.commit()
-        log_audit('update', 'hotel', hotel.id, f"Uploaded new compressed photo: {filename}")
+        log_audit('update', 'hotel', hotel.id, "Uploaded new compressed photo")
         return jsonify({
             'status': 'success',
             'image_url': hotel.cover_image_url

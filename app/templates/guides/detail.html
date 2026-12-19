@@ -161,6 +161,26 @@
           </div>
         </section>
 
+        {% if guide.promo_video_url %}
+        <!-- Promotional Video Showcase -->
+        <section class="bg-surface rounded-card shadow-card p-6 sm:p-8 border border-stone/50">
+          <div class="flex items-center justify-between mb-4 pb-2 border-b border-stone/40">
+            <h2 class="font-serif text-2xl font-bold text-charcoal flex items-center gap-2.5">
+              <i data-lucide="video" class="w-6 h-6 text-terracotta stroke-[1.5]"></i>
+              <span>Promo Video</span>
+            </h2>
+          </div>
+          {% if guide.promo_video_url.startswith('data:video/') or '/static/uploads/videos/' in guide.promo_video_url or guide.promo_video_url.endswith(('.mp4', '.webm', '.mov')) %}
+          <video src="{{ guide.promo_video_url }}" controls playsinline class="w-full max-h-[420px] rounded-2xl bg-black border border-stone/40"></video>
+          {% else %}
+          <a href="{{ guide.promo_video_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta-hover transition-colors">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>
+            <span>Watch Promotional Video</span>
+          </a>
+          {% endif %}
+        </section>
+        {% endif %}
+
         <!-- Photo Gallery of Past Trips Led -->
         <section class="bg-surface rounded-card shadow-card p-8 border border-stone/50">
           <div class="flex items-center justify-between mb-6 pb-2 border-b border-stone/40">
@@ -314,8 +334,10 @@
           window.__GUIDE_BOOKED_DATES__ = {{ booked_dates | tojson }};
           function publicGuideCalendar(bookedDates) {
             const now = new Date();
+            const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             return {
               bookedDates: Array.isArray(bookedDates) ? bookedDates : [],
+              todayIso,
               year: now.getFullYear(),
               month: now.getMonth(),
               selectedIso: null,
@@ -335,7 +357,13 @@
                 for (let i = 0; i < firstDay; i++) out.push({ empty: true });
                 for (let d = 1; d <= daysInMonth; d++) {
                   const iso = `${this.year}-${String(this.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                  out.push({ empty: false, day: d, iso, booked: this.bookedDates.includes(iso) });
+                  out.push({
+                    empty: false,
+                    day: d,
+                    iso,
+                    booked: this.bookedDates.includes(iso),
+                    past: iso < this.todayIso
+                  });
                 }
                 return out;
               },
@@ -343,10 +371,10 @@
                 return this.cells().filter(c => !c.empty && c.booked).length;
               },
               freeCountInMonth() {
-                return this.cells().filter(c => !c.empty && !c.booked).length;
+                return this.cells().filter(c => !c.empty && !c.booked && !c.past).length;
               },
               selectDay(cell) {
-                if (!cell.booked) {
+                if (!cell.booked && !cell.past) {
                   this.selectedIso = cell.iso;
                   this.startDate = cell.iso;
                   this.endDate = cell.iso;
@@ -394,10 +422,12 @@
                 <template x-if="!cell.empty">
                   <button type="button"
                           @click="selectDay(cell)"
-                          :disabled="cell.booked"
+                          :disabled="cell.booked || cell.past"
                           :class="cell.booked
                             ? 'bg-red-100 text-red-700 border border-red-300 font-semibold cursor-not-allowed line-through'
-                            : (selectedIso === cell.iso ? 'bg-terracotta text-white font-bold shadow-sm' : 'bg-ivory hover:bg-stone/50 text-charcoal font-medium cursor-pointer')"
+                            : (cell.past
+                              ? 'bg-stone/20 text-charcoal/30 cursor-not-allowed'
+                              : (selectedIso === cell.iso ? 'bg-terracotta text-white font-bold shadow-sm' : 'bg-ivory hover:bg-stone/50 text-charcoal font-medium cursor-pointer'))"
                           class="w-full py-2 rounded-lg text-xs transition-colors flex items-center justify-center"
                           x-text="cell.day">
                   </button>
@@ -613,12 +643,12 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-charcoal mb-1">Start Date *</label>
-              <input type="date" name="start_date" x-model="startDate" @change="syncAdvanceBounds()" required
+              <input type="date" name="start_date" x-model="startDate" :min="new Date().toISOString().split('T')[0]" @change="syncAdvanceBounds()" required
                      class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs text-charcoal bg-surface focus:outline-none focus:border-terracotta">
             </div>
             <div>
               <label class="block text-xs font-semibold text-charcoal mb-1">End Date</label>
-              <input type="date" name="end_date" x-model="endDate" @change="syncAdvanceBounds()"
+              <input type="date" name="end_date" x-model="endDate" :min="startDate || new Date().toISOString().split('T')[0]" @change="syncAdvanceBounds()"
                      class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs text-charcoal bg-surface focus:outline-none focus:border-terracotta">
             </div>
           </div>

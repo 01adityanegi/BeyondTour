@@ -154,6 +154,12 @@ def book_guide(guide_id):
         flash('Invalid start date format selected.', 'danger')
         return redirect(url_for('guides.detail', guide_id=guide.id))
 
+    if check_in < date.today():
+        if is_ajax:
+            return jsonify({'error': 'Cannot book past dates. Please choose today or a future date.'}), 400
+        flash('Cannot book past dates. Please choose today or a future date.', 'warning')
+        return redirect(url_for('guides.detail', guide_id=guide.id))
+
     if end_date_str:
         for fmt in ('%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y'):
             try:

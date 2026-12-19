@@ -345,12 +345,12 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-charcoal mb-1">Pickup Date *</label>
-            <input type="date" name="start_date" x-model="startDate" @change="syncAdv()" required
+            <input type="date" name="start_date" x-model="startDate" :min="new Date().toISOString().split('T')[0]" @change="syncAdv()" required
                    class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
           </div>
           <div>
             <label class="block text-xs font-semibold text-charcoal mb-1">Return Date</label>
-            <input type="date" name="end_date" x-model="endDate" @change="syncAdv()"
+            <input type="date" name="end_date" x-model="endDate" :min="startDate || new Date().toISOString().split('T')[0]" @change="syncAdv()"
                    class="w-full px-3 py-2 rounded-xl border border-stone/60 text-xs bg-ivory">
           </div>
         </div>

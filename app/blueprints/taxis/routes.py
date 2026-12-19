@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, date, timedelta
 from werkzeug.utils import secure_filename
 from flask import render_template, request, redirect, url_for, flash, jsonify, abort, current_app
 from flask_login import login_required, current_user
@@ -220,6 +220,10 @@ def book_taxi(taxi_id):
     except ValueError:
         flash('Invalid pickup date.', 'danger')
         return redirect(url_for('taxis.index'))
+
+    if check_in < date.today():
+        flash('Cannot book past dates. Please choose today or a future date.', 'warning')
+        return redirect(url_for('taxis.detail', taxi_id=taxi.id))
 
     check_out = check_in
     if end_date_str:
