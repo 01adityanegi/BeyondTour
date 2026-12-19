@@ -49,6 +49,21 @@ class User(BaseModel, UserMixin):
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
 
+    @property
+    def display_avatar(self):
+        """Return user avatar_url or fall back to linked Guide/TaxiDriver/Hotel image."""
+        if self.avatar_url:
+            return self.avatar_url
+        if self.role == 'guide':
+            g = Guide.query.filter_by(user_id=self.id).first()
+            if g and g.profile_image:
+                return g.profile_image
+        elif self.role == 'taxi_driver':
+            t = TaxiDriver.query.filter_by(user_id=self.id).first()
+            if t and t.profile_image:
+                return t.profile_image
+        return None
+
     def __repr__(self):
         return f'<User {self.email}>'
 
