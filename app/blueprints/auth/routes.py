@@ -582,6 +582,8 @@ def google_callback():
         db.session.commit()
 
     login_user(user, remember=True)
+    if user.avatar_url:
+        session['user_avatar_url'] = user.avatar_url
     next_page = session.pop('google_oauth_next', None)
     flash(f'Signed in with Google as {user.name}!', 'success')
     return _post_login_redirect(user, next_page)
@@ -660,16 +662,54 @@ def _encode_crisp_jpeg_data_url(raw_bytes: bytes, max_size: int = 640, quality: 
     return f"data:image/jpeg;base64,{b64}"
 
 
+def _upload_to_cloudinary(raw_bytes: bytes, folder: str = 'beyondtour/avatars') -> str | None:
+    """Upload image bytes to Cloudinary if CLOUDINARY_URL is configured."""
+    cloudinary_url = (current_app.config.get('CLOUDINARY_URL') or '').strip()
+    if not cloudinary_url.startswith('cloudinary://'):
+        return None
+    try:
+        import hashlib, time
+        from urllib.parse import urlparse
+        parsed = urlparse(cloudinary_url)
+        cloud_name = parsed.hostname
+        api_key = parsed.username
+        api_secret = parsed.password
+        if not (cloud_name and api_key and api_secret):
+            return None
+        timestamp = int(time.time())
+        to_sign = f"folder={folder}&timestamp={timestamp}{api_secret}"
+        signature = hashlib.sha1(to_sign.encode('utf-8')).hexdigest()
+        resp = requests.post(
+            f"https://api.cloudinary.com/v1_1/{cloud_name}/image/upload",
+            data={
+                'api_key': api_key,
+                'timestamp': str(timestamp),
+                'folder': folder,
+                'signature': signature,
+            },
+            files={'file': ('avatar.jpg', raw_bytes, 'image/jpeg')},
+            timeout=15,
+        )
+        if resp.ok:
+            return resp.json().get('secure_url')
+    except Exception:
+        current_app.logger.exception('Cloudinary avatar upload failed')
+    return None
+
+
 def _save_avatar_bytes(raw_bytes: bytes, ext: str, user_id: int) -> str | None:
-    """Save avatar locally when writable, or return a crisp data URL on Vercel/read-only FS."""
+    """Save avatar via Cloudinary, locally when writable, or as a crisp data URL on Vercel."""
     if not raw_bytes:
         return None
     try:
-        # Always validate that the bytes are a real image
         data_url = _encode_crisp_jpeg_data_url(raw_bytes)
     except Exception:
         current_app.logger.exception('Invalid avatar image bytes')
         return None
+
+    cloud_url = _upload_to_cloudinary(raw_bytes)
+    if cloud_url:
+        return cloud_url
 
     # On Vercel (serverless, read-only /var/task), store the compact data URL directly in DB
     if os.environ.get('VERCEL'):
@@ -742,6 +782,19 @@ def upload_profile_photo():
     current_user.avatar_url = saved_url
     _sync_provider_avatar(current_user, saved_url)
     db.session.commit()
+
+    # Keep a compact copy in signed session cookie so avatar persists across Vercel serverless instances
+    if len(saved_url) <= 500:
+        session['user_avatar_url'] = saved_url
+    else:
+        try:
+            _, b64_part = saved_url.split(',', 1)
+            thumb = _encode_crisp_jpeg_data_url(base64.b64decode(b64_part), max_size=96, quality=65)
+            if len(thumb) <= 2500:
+                session['user_avatar_url'] = thumb
+        except Exception:
+            pass
+
     return jsonify({'success': True, 'avatar_url': saved_url})
 
 

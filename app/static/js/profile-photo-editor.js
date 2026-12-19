@@ -174,7 +174,25 @@ function profilePhotoEditor(initialUrl) {
         if (avatarInput) avatarInput.value = data.avatar_url;
         const leftAvatar = document.getElementById('profile-left-avatar');
         if (leftAvatar) {
-          leftAvatar.innerHTML = `<img src="${data.avatar_url}" alt="Profile" class="w-full h-full rounded-full object-cover border-2 border-stone">`;
+          leftAvatar.innerHTML = `<img src="${data.avatar_url}" alt="Profile" referrerpolicy="no-referrer" class="w-full h-full rounded-full object-cover border-2 border-stone">`;
+        }
+        const navAvatarWrap = document.getElementById('navbar-avatar-wrap');
+        if (navAvatarWrap) {
+          const existingImg = navAvatarWrap.querySelector('img');
+          if (existingImg) {
+            existingImg.src = data.avatar_url;
+            existingImg.style.display = '';
+          } else {
+            const firstDiv = navAvatarWrap.querySelector('div');
+            if (firstDiv) {
+              const img = document.createElement('img');
+              img.src = data.avatar_url;
+              img.alt = 'Profile';
+              img.referrerPolicy = 'no-referrer';
+              img.className = 'w-9 h-9 rounded-full object-cover border border-sage/50';
+              navAvatarWrap.replaceChild(img, firstDiv);
+            }
+          }
         }
         this.editorOpen = false;
         this.statusMsg = 'Photo cropped & saved!';

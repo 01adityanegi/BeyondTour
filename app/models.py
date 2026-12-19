@@ -51,9 +51,18 @@ class User(BaseModel, UserMixin):
 
     @property
     def display_avatar(self):
-        """Return user avatar_url or fall back to linked Guide/TaxiDriver/Hotel image."""
+        """Return user avatar_url, session fallback (for Vercel), or linked Guide/TaxiDriver image."""
         if self.avatar_url:
             return self.avatar_url
+        try:
+            from flask import has_request_context, session
+            from flask_login import current_user
+            if has_request_context() and current_user.is_authenticated and current_user.id == self.id:
+                sess_av = session.get('user_avatar_url')
+                if sess_av:
+                    return sess_av
+        except Exception:
+            pass
         if self.role == 'guide':
             g = Guide.query.filter_by(user_id=self.id).first()
             if g and g.profile_image:

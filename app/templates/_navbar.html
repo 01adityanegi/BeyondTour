@@ -141,6 +141,7 @@
         <!-- Avatar + Dropdown -->
         <div class="relative" x-data>
           <button @click="profileOpen = !profileOpen"
+            id="navbar-avatar-wrap"
             class="flex items-center gap-2.5 p-1 rounded-full hover:bg-white/5 transition-colors focus:outline-none">
             {% if current_user.display_avatar %}
             <img src="{{ current_user.display_avatar }}" alt="{{ current_user.name }}"
