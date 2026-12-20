@@ -25,7 +25,8 @@ class User(BaseModel, UserMixin):
     password_hash = db.Column(db.String(256))
     role = db.Column(db.String(30), default='tourist')  # tourist | hotel_owner | local_business | guide | taxi_driver | business | admin
     auth_provider = db.Column(db.String(20), default='local')
-    avatar_url = db.Column(db.String(500))
+    google_sub = db.Column(db.String(120), unique=True, index=True)
+    avatar_url = db.Column(db.Text)
     email_verified = db.Column(db.Boolean, default=False)
     bio = db.Column(db.Text)
     home_city = db.Column(db.String(100))
@@ -51,16 +52,7 @@ class User(BaseModel, UserMixin):
 
     @property
     def display_avatar(self):
-        """Return latest session avatar (for Vercel cross-container consistency), DB avatar_url, or linked profile image."""
-        try:
-            from flask import has_request_context, session
-            from flask_login import current_user
-            if has_request_context() and current_user.is_authenticated and current_user.id == self.id:
-                sess_av = session.get('user_avatar_url')
-                if sess_av:
-                    return sess_av
-        except Exception:
-            pass
+        """Return DB avatar_url, linked provider image, or session fallback."""
         if self.avatar_url:
             return self.avatar_url
         if self.role == 'guide':
@@ -71,6 +63,15 @@ class User(BaseModel, UserMixin):
             t = TaxiDriver.query.filter_by(user_id=self.id).first()
             if t and t.profile_image:
                 return t.profile_image
+        try:
+            from flask import has_request_context, session
+            from flask_login import current_user
+            if has_request_context() and current_user.is_authenticated and current_user.id == self.id:
+                sess_av = session.get('user_avatar_url')
+                if sess_av:
+                    return sess_av
+        except Exception:
+            pass
         return None
 
     def __repr__(self):

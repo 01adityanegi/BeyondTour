@@ -549,6 +549,7 @@ def google_callback():
         flash('Could not retrieve your Google profile. Please try again.', 'danger')
         return redirect(url_for('auth.login'))
 
+    google_sub = (userinfo.get('sub') or '').strip() or None
     email = (userinfo.get('email') or '').strip().lower()
     email_verified = bool(userinfo.get('email_verified'))
     if not email or not email_verified:
@@ -558,14 +559,20 @@ def google_callback():
     name = (userinfo.get('name') or '').strip() or email.split('@')[0]
     avatar_url = (userinfo.get('picture') or '').strip()
 
-    user = User.query.filter_by(email=email).first()
+    user = User.query.filter_by(google_sub=google_sub).first() if google_sub else None
+    if not user:
+        user = User.query.filter_by(email=email).first()
+
     if user:
         if not user.is_active_account:
             flash('Your account is currently suspended. Please contact support.', 'danger')
             return redirect(url_for('auth.login'))
+        if google_sub and not user.google_sub:
+            user.google_sub = google_sub
         user.email_verified = True
         user.last_active_at = datetime.utcnow()
-        if avatar_url and (not user.avatar_url or user.auth_provider == 'google'):
+        # Preserve custom uploaded avatars; only refresh if empty or still using a Google profile URL
+        if avatar_url and (not user.avatar_url or user.avatar_url.startswith('https://lh3.googleusercontent.com')):
             user.avatar_url = avatar_url
         db.session.commit()
     else:
@@ -574,6 +581,7 @@ def google_callback():
             email=email,
             role='tourist',
             auth_provider='google',
+            google_sub=google_sub,
             email_verified=True,
             avatar_url=avatar_url or None,
             interests='["trekking", "heritage", "photography"]',
@@ -581,9 +589,8 @@ def google_callback():
         db.session.add(user)
         db.session.commit()
 
+    session.pop('user_avatar_url', None)
     login_user(user, remember=True)
-    if user.avatar_url:
-        session['user_avatar_url'] = user.avatar_url
     next_page = session.pop('google_oauth_next', None)
     flash(f'Signed in with Google as {user.name}!', 'success')
     return _post_login_redirect(user, next_page)

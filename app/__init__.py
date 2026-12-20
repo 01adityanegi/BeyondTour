@@ -172,9 +172,17 @@ def create_app(config_class=Config):
 
 
 def _ensure_sqlite_columns():
-    """Add any newly introduced columns to existing SQLite tables safely."""
+    """Add any newly introduced columns to existing tables safely."""
     try:
         from sqlalchemy import text
+        if db.engine.dialect.name != 'sqlite':
+            if db.engine.dialect.name == 'postgresql':
+                db.session.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub VARCHAR(120)"))
+                db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_google_sub ON users (google_sub)"))
+                db.session.execute(text("ALTER TABLE users ALTER COLUMN avatar_url TYPE TEXT"))
+                db.session.commit()
+            return
+
         table_updates = {
             'bookings': [
                 ('advance_amount', 'INTEGER DEFAULT 0'),
@@ -182,6 +190,7 @@ def _ensure_sqlite_columns():
                 ('net_payout', 'INTEGER DEFAULT 0'),
             ],
             'users': [
+                ('google_sub', 'VARCHAR(120)'),
                 ('suspension_reason', 'TEXT'),
                 ('last_active_at', 'DATETIME'),
                 ('totp_secret', 'VARCHAR(64)'),
@@ -228,6 +237,7 @@ def _ensure_sqlite_columns():
                 for col_name, col_type in additions:
                     if col_name not in cols:
                         db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_type}"))
+        db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_google_sub ON users (google_sub)"))
         db.session.commit()
     except Exception as e:
         db.session.rollback()

@@ -8,8 +8,11 @@ load_dotenv(os.path.join(BASE_DIR, '.env'))
 
 
 def _default_db_uri() -> str:
-    env_uri = os.environ.get('DATABASE_URL')
+    env_uri = (os.environ.get('DATABASE_URL') or '').strip()
     if env_uri:
+        # SQLAlchemy 2.0 requires postgresql:// instead of postgres://
+        if env_uri.startswith('postgres://'):
+            env_uri = 'postgresql://' + env_uri[len('postgres://'):]
         return env_uri
     local_db = os.path.join(BASE_DIR, 'beyond_tour.db')
     if os.environ.get('VERCEL'):
@@ -20,11 +23,19 @@ def _default_db_uri() -> str:
     return 'sqlite:///' + local_db
 
 
+_DB_URI = _default_db_uri()
+
+
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'beyond-tour-sih-secret-dev-key-2024')
     
-    SQLALCHEMY_DATABASE_URI = _default_db_uri()
+    SQLALCHEMY_DATABASE_URI = _DB_URI
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {}
+        if _DB_URI.startswith('sqlite:')
+        else {'pool_pre_ping': True, 'pool_recycle': 300}
+    )
     WTF_CSRF_ENABLED = True
 
     # Security & Session Hardening
