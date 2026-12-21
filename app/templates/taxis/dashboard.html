@@ -238,5 +238,109 @@
       </div>
     </div>
   </div>
+
+  <!-- Taxi Driver Videos, Blogs & Events Section -->
+  <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Videos & Blogs -->
+    <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-6" x-data="{ showVideoForm: false }">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="font-serif text-xl font-bold text-charcoal">My Videos &amp; Blogs</h2>
+          <p class="text-xs text-charcoal/60">Share scenic route videos or travel blogs &amp; track views/likes</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" @click="showVideoForm = !showVideoForm"
+                  class="px-3 py-1.5 rounded-xl bg-pine text-ivory text-xs font-bold cursor-pointer">+ Add Video</button>
+          <a href="{{ url_for('community.create_blog') }}"
+             class="px-3 py-1.5 rounded-xl bg-terracotta text-white text-xs font-bold">+ Write Blog</a>
+          <a href="{{ url_for('auth.my_content') }}"
+             class="px-3 py-1.5 rounded-xl border border-stone/60 text-xs font-bold text-charcoal hover:text-terracotta">Insights</a>
+        </div>
+      </div>
+
+      <form x-show="showVideoForm" style="display: none;"
+            action="{{ url_for('community.create_post') }}" method="POST"
+            class="p-4 mb-4 rounded-2xl bg-ivory border border-stone/50 space-y-2.5 text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="redirect_to" value="{{ url_for('taxis.driver_dashboard') }}">
+        <input type="hidden" name="media_type" value="video">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input type="text" name="title" placeholder="Video Title" class="px-3 py-2 rounded-xl border border-stone/60 bg-white">
+          <select name="district_tag" class="px-3 py-2 rounded-xl border border-stone/60 bg-white">
+            <option value="Nainital">Nainital</option>
+            <option value="Almora">Almora</option>
+            <option value="Pithoragarh">Pithoragarh</option>
+            <option value="Uttarkashi">Uttarkashi</option>
+          </select>
+        </div>
+        <input type="url" name="video_url" required placeholder="YouTube / Shorts / MP4 URL" class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-white">
+        <textarea name="content" rows="2" required placeholder="Describe the route or cab experience..." class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-white"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" @click="showVideoForm = false" class="px-3 py-1.5 text-charcoal/60 font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-xl bg-terracotta text-white font-bold cursor-pointer">Publish</button>
+        </div>
+      </form>
+
+      {% if my_posts %}
+      <div class="space-y-3">
+        {% for p in my_posts %}
+        <div class="p-3 rounded-2xl bg-ivory/70 border border-stone/40 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold uppercase text-pine">{{ p.media_type }} · 👁 {{ p.views_count or 0 }} · ♥ {{ p.likes_count or 0 }}</span>
+            <h3 class="font-bold text-xs text-charcoal truncate">{{ p.title or p.content[:50] }}</h3>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <a href="{{ url_for('community.blog_detail', post_id=p.id) if p.media_type == 'blog' else url_for('community.index') }}"
+               class="text-xs font-semibold text-pine hover:underline">View</a>
+            <form action="{{ url_for('community.delete_post', post_id=p.id) }}" method="POST"
+                  onsubmit="return confirm('Delete this post?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer">Delete</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-xs text-charcoal/55 py-4 text-center">No videos or blogs posted yet.</p>
+      {% endif %}
+    </div>
+
+    <!-- Local Events & Festivals -->
+    <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-6">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="font-serif text-xl font-bold text-charcoal">My Events &amp; Festivals</h2>
+          <p class="text-xs text-charcoal/60">Share local melas, yatras, and cultural events on your routes</p>
+        </div>
+        <a href="{{ url_for('business_dashboard.festival_new') }}"
+           class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">+ Add Event</a>
+      </div>
+
+      {% if my_events %}
+      <div class="space-y-3">
+        {% for fest in my_events %}
+        <div class="p-3 rounded-2xl bg-ivory/70 border border-stone/40 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold uppercase text-pine">{{ fest.district }} · {{ fest.month_name }}</span>
+            <h3 class="font-bold text-xs text-charcoal truncate">{{ fest.title }}</h3>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <a href="{{ url_for('culture.festival_by_slug', slug=fest.slug) }}" target="_blank"
+               class="text-xs font-semibold text-pine hover:underline">View</a>
+            <form action="{{ url_for('business_dashboard.festival_delete', festival_id=fest.id) }}" method="POST"
+                  onsubmit="return confirm('Delete this event?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer">Delete</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-xs text-charcoal/55 py-4 text-center">No events added yet. Click <strong>+ Add Event</strong> to share a local festival.</p>
+      {% endif %}
+    </div>
+  </div>
 </div>
 {% endblock %}

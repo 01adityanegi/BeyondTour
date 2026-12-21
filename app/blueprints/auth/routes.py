@@ -877,6 +877,106 @@ def profile():
 
 
 # ---------------------------------------------------------------------------
+# User Content & Insights (Posted Videos, Photos, Blogs, Views/Likes/Comments)
+# ---------------------------------------------------------------------------
+@bp.route('/my-content')
+@login_required
+def my_content():
+    from app.models import CommunityPost, Comment, CultureEntry
+
+    content_filter = (request.args.get('type') or 'all').strip().lower()
+    posts = CommunityPost.query.filter_by(user_id=current_user.id).order_by(CommunityPost.created_at.desc()).all()
+
+    video_types = {'video', 'youtube', 'youtube_shorts', 'instagram'}
+    breakdown = {
+        'videos': {'count': 0, 'views': 0, 'likes': 0, 'comments': 0},
+        'photos': {'count': 0, 'views': 0, 'likes': 0, 'comments': 0},
+        'blogs': {'count': 0, 'views': 0, 'likes': 0, 'comments': 0},
+    }
+
+    post_rows = []
+    total_views = 0
+    total_likes = 0
+    total_comments = 0
+    top_row = None
+    top_score = -1
+
+    for p in posts:
+        mtype = (p.media_type or 'photo').lower()
+        if mtype == 'blog':
+            kind = 'blogs'
+            kind_label = 'Blog'
+        elif mtype in video_types:
+            kind = 'videos'
+            kind_label = 'Video'
+        else:
+            kind = 'photos'
+            kind_label = 'Photo'
+
+        views = p.views_count or 0
+        likes = p.likes_count or 0
+        comments_cnt = p.comments.filter_by(is_hidden=False).count()
+        eng_pct = round(((likes + comments_cnt) / views) * 100, 1) if views > 0 else 0.0
+
+        total_views += views
+        total_likes += likes
+        total_comments += comments_cnt
+
+        breakdown[kind]['count'] += 1
+        breakdown[kind]['views'] += views
+        breakdown[kind]['likes'] += likes
+        breakdown[kind]['comments'] += comments_cnt
+
+        row = {
+            'post': p,
+            'kind': kind,
+            'kind_label': kind_label,
+            'views': views,
+            'likes': likes,
+            'comments_count': comments_cnt,
+            'engagement_pct': eng_pct,
+        }
+        score = views + (likes * 2) + (comments_cnt * 3)
+        if score > top_score:
+            top_score = score
+            top_row = row
+
+        if content_filter == 'all' or content_filter == kind:
+            post_rows.append(row)
+
+    total_posts = len(posts)
+    engagement_rate = round(((total_likes + total_comments) / total_views) * 100, 1) if total_views > 0 else 0.0
+
+    insights = {
+        'total_posts': total_posts,
+        'total_views': total_views,
+        'total_likes': total_likes,
+        'total_comments': total_comments,
+        'engagement_rate': engagement_rate,
+        'breakdown': breakdown,
+        'top_row': top_row,
+    }
+
+    guide = Guide.query.filter(db.or_(Guide.user_id == current_user.id, Guide.name == current_user.name)).first()
+    if guide:
+        my_events = CultureEntry.query.filter(
+            db.or_(CultureEntry.guide_id == guide.id, CultureEntry.guide_name == current_user.name)
+        ).order_by(CultureEntry.created_at.desc()).all()
+    else:
+        my_events = CultureEntry.query.filter_by(guide_name=current_user.name).order_by(CultureEntry.created_at.desc()).all()
+
+    return render_template(
+        'auth/my_content.html',
+        user=current_user,
+        post_rows=post_rows,
+        insights=insights,
+        active_type=content_filter,
+        my_events=my_events,
+        title='My Posts, Blogs & Insights — Beyond Tour'
+    )
+
+
+# ---------------------------------------------------------------------------
 # Logout
 # ---------------------------------------------------------------------------
 @bp.route('/logout')

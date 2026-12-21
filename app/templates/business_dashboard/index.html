@@ -229,6 +229,39 @@
             } finally {
               this.uploading = false;
             }
+          },
+          async deletePromo(kind, photoUrl = '') {
+            if (!this.current) return;
+            this.statusMsg = '';
+            this.errorMsg = '';
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            try {
+              const res = await fetch('{{ url_for("business_dashboard.promo_delete") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                body: JSON.stringify({
+                  target_type: this.current.type,
+                  target_id: this.current.id,
+                  kind,
+                  photo_url: photoUrl
+                })
+              });
+              const data = await res.json();
+              if (!res.ok || !data.success) {
+                this.errorMsg = data.error || 'Failed to delete promo media.';
+              } else {
+                if (kind === 'video') {
+                  this.current.video = '';
+                  this.videoUrl = '';
+                  this.statusMsg = 'Promo video deleted.';
+                } else {
+                  this.current.gallery = data.gallery || [];
+                  this.statusMsg = 'Promo photo deleted.';
+                }
+              }
+            } catch (err) {
+              this.errorMsg = 'Delete failed. Please try again.';
+            }
           }
         };
       }
@@ -297,12 +330,24 @@
           <p class="text-[11px] font-bold uppercase tracking-wider text-charcoal/60 mb-2">Saved Promo Photos</p>
           <div class="grid grid-cols-4 gap-2">
             <template x-for="(imgUrl, idx) in (current ? current.gallery : [])" :key="idx">
-              <img :src="imgUrl" alt="Promo photo" class="w-full h-16 object-cover rounded-lg border border-stone/40">
+              <div class="relative group">
+                <img :src="imgUrl" alt="Promo photo" class="w-full h-16 object-cover rounded-lg border border-stone/40">
+                <button type="button" @click="deletePromo('photo', imgUrl)" title="Delete photo"
+                        class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center opacity-90 hover:opacity-100 shadow cursor-pointer">
+                  ×
+                </button>
+              </div>
             </template>
           </div>
         </div>
         <div x-show="current && current.video">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-charcoal/60 mb-2">Saved Promo Video</p>
+          <div class="flex items-center justify-between mb-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-charcoal/60">Saved Promo Video</p>
+            <button type="button" @click="deletePromo('video')"
+                    class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold cursor-pointer">
+              Delete Video
+            </button>
+          </div>
           <template x-if="current.video && (current.video.startsWith('data:video/') || current.video.includes('/static/uploads/videos/') || /\.(mp4|webm|mov)(\?|$)/i.test(current.video))">
             <video :src="current.video" controls class="w-full max-h-40 rounded-xl border border-stone/40 bg-black"></video>
           </template>
@@ -317,16 +362,134 @@
     </div>
     {% endif %}
 
-    <!-- Guide Contributed Cultural Festivals & Events -->
-    {% if current_user.role in ['guide', 'admin'] or festivals %}
+    <!-- Partner Videos, Blogs & Community Posts (Add / View Insights / Delete) -->
+    <div class="bg-white rounded-card shadow-card p-6 mb-8 border border-stone/40" x-data="{ showVideoForm: false }">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="font-serif text-2xl font-semibold text-charcoal">My Videos, Blogs &amp; Posts</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-pine/10 text-pine border border-pine/20">Creator Studio</span>
+          </div>
+          <p class="text-xs text-charcoal/60 mt-0.5">Publish travel videos, blogs, or stories from your business side and track views, likes &amp; comments</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" @click="showVideoForm = !showVideoForm"
+                  class="px-3.5 py-2 bg-pine hover:bg-charcoal text-ivory font-bold text-xs rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="video" class="w-3.5 h-3.5"></i>
+            <span>+ Add Video / Photo</span>
+          </button>
+          <a href="{{ url_for('community.create_blog') }}"
+             class="px-3.5 py-2 bg-terracotta hover:bg-terracotta-hover text-white font-bold text-xs rounded-xl transition-colors inline-flex items-center gap-1.5">
+            <i data-lucide="pen-line" class="w-3.5 h-3.5"></i>
+            <span>+ Write Blog</span>
+          </a>
+          <a href="{{ url_for('auth.my_content') }}"
+             class="px-3.5 py-2 bg-ivory border border-stone/60 text-charcoal hover:text-terracotta font-bold text-xs rounded-xl transition-colors inline-flex items-center gap-1.5">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+            <span>Full Insights</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Quick Add Video / Photo Form -->
+      <form x-show="showVideoForm" style="display: none;"
+            action="{{ url_for('community.create_post') }}" method="POST"
+            class="p-4 mb-5 rounded-2xl bg-ivory/80 border border-stone/50 space-y-3 text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="redirect_to" value="{{ url_for('business_dashboard.index') }}">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Post Type</label>
+            <select name="media_type" class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-white">
+              <option value="video">Video (MP4 / YouTube / Reel URL)</option>
+              <option value="photo">Photo Post</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">District</label>
+            <select name="district_tag" class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-white">
+              <option value="Almora">Almora</option>
+              <option value="Nainital">Nainital</option>
+              <option value="Pithoragarh">Pithoragarh</option>
+              <option value="Uttarkashi">Uttarkashi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Title (Optional)</label>
+            <input type="text" name="title" placeholder="e.g. Morning view from our homestay"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-white">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Video URL (YouTube / Shorts / MP4)</label>
+            <input type="url" name="video_url" placeholder="https://www.youtube.com/watch?v=... or https://.../video.mp4"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-white">
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Or Photo URL (if Photo Post)</label>
+            <input type="url" name="photo_url" placeholder="https://.../photo.jpg"
+                   class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-white">
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-charcoal mb-1">Caption / Story *</label>
+          <textarea name="content" rows="2" required placeholder="Describe your place, trek route, local experience, or special offer..."
+                    class="w-full px-3 py-2 rounded-xl border border-stone/60 bg-white"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" @click="showVideoForm = false" class="px-4 py-2 rounded-xl text-charcoal/60 hover:bg-stone/20 font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-bold cursor-pointer">Publish Now</button>
+        </div>
+      </form>
+
+      {% if my_posts %}
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for p in my_posts %}
+        <div class="p-4 bg-ivory/60 rounded-2xl border border-stone/40 flex flex-col justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <img src="{{ p.thumbnail_url }}" alt="Post" class="w-14 h-14 rounded-xl object-cover border border-stone/40 flex-shrink-0">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 mb-0.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-pine/10 text-pine">{{ p.media_type }}</span>
+                <span class="text-[11px] text-charcoal/55">{{ p.district_tag or 'Uttarakhand' }} · {{ p.created_at.strftime('%d %b') }}</span>
+              </div>
+              <h3 class="font-bold text-sm text-charcoal truncate">{{ p.title or p.content[:50] }}</h3>
+              <div class="flex items-center gap-3 mt-1.5 text-[11px] font-semibold text-charcoal/75">
+                <span>👁 {{ p.views_count or 0 }} views</span>
+                <span class="text-terracotta">♥ {{ p.likes_count or 0 }} likes</span>
+                <span class="text-pine">💬 {{ p.comments.filter_by(is_hidden=False).count() }} comments</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-stone/30">
+            <a href="{{ url_for('community.blog_detail', post_id=p.id) if p.media_type == 'blog' else url_for('community.index') }}"
+               class="text-xs font-semibold text-pine hover:underline">View</a>
+            <form action="{{ url_for('community.delete_post', post_id=p.id) }}" method="POST"
+                  onsubmit="return confirm('Delete this post?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer">
+                Delete
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-xs text-charcoal/55 py-4 text-center">No videos or blogs posted yet. Click <strong>+ Add Video / Photo</strong> or <strong>+ Write Blog</strong> above to publish.</p>
+      {% endif %}
+    </div>
+
+    <!-- Partner Contributed Cultural Festivals & Events (All Partners: Homestays, Hotels, Local Businesses, Guides) -->
     <div class="bg-white rounded-card shadow-card p-6 mb-8 border border-stone/40">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <div>
           <div class="flex items-center gap-2">
-            <h2 class="font-serif text-2xl font-semibold text-charcoal">Regional Festivals & Cultural Events</h2>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta/10 text-terracotta border border-terracotta/20">Guide Showcase</span>
+            <h2 class="font-serif text-2xl font-semibold text-charcoal">Regional Festivals &amp; Cultural Events</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta/10 text-terracotta border border-terracotta/20">Partner Showcase</span>
           </div>
-          <p class="text-xs text-charcoal/60 mt-0.5">Living traditions, sacred melas, and temple ceremonies curated by local mountain guides</p>
+          <p class="text-xs text-charcoal/60 mt-0.5">Living traditions, sacred melas, and local events curated by guides, homestays, and local businesses</p>
         </div>
         <a href="{{ url_for('business_dashboard.festival_new') }}"
            class="px-4 py-2 bg-terracotta hover:bg-terracotta-hover text-white font-bold text-xs rounded-xl transition-colors shadow-2xs inline-flex items-center gap-1.5 self-start sm:self-auto">
@@ -408,7 +571,6 @@
       </div>
       {% endif %}
     </div>
-    {% endif %}
 
     <!-- Bookings -->
     {% if bookings %}

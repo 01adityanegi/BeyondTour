@@ -1,0 +1,300 @@
+{% extends '_base.html' %}
+{% block title %}{{ title or 'My Posts, Blogs & Insights — Beyond Tour' }}{% endblock %}
+
+{% block content %}
+<div class="pt-8 pb-20 min-h-screen bg-ivory">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-5 border-b border-stone/60">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-widest text-terracotta mb-1 block">Creator &amp; Partner Studio</span>
+        <h1 class="font-serif text-3xl sm:text-4xl font-bold text-charcoal">My Posts, Blogs &amp; Insights</h1>
+        <p class="text-xs sm:text-sm text-charcoal/65 mt-1">
+          Track views, likes, comments, and engagement across your posted videos, photos, and travel blogs.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <a href="{{ url_for('community.index') }}#share-story"
+           class="px-4 py-2.5 rounded-xl bg-pine hover:bg-charcoal text-ivory text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs">
+          <i data-lucide="video" class="w-3.5 h-3.5"></i>
+          <span>+ Post Photo / Video</span>
+        </a>
+        <a href="{{ url_for('community.create_blog') }}"
+           class="px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs">
+          <i data-lucide="pen-line" class="w-3.5 h-3.5"></i>
+          <span>+ Write Blog</span>
+        </a>
+        {% if current_user.role in ['business', 'hotel_owner', 'local_business', 'guide', 'taxi_driver', 'admin'] %}
+        <a href="{{ url_for('business_dashboard.festival_new') }}"
+           class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs">
+          <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+          <span>+ Add Event</span>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Top Insights Summary Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+      <div class="bg-surface rounded-2xl shadow-card p-5 border border-stone/50">
+        <div class="flex items-center justify-between text-charcoal/50 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider">Total Posts</span>
+          <i data-lucide="layers" class="w-4 h-4 text-pine"></i>
+        </div>
+        <p class="font-serif text-3xl font-bold text-charcoal">{{ insights.total_posts|format_number }}</p>
+        <p class="text-[11px] text-charcoal/55 mt-1">Videos, Photos &amp; Blogs</p>
+      </div>
+
+      <div class="bg-surface rounded-2xl shadow-card p-5 border border-stone/50">
+        <div class="flex items-center justify-between text-charcoal/50 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider">Total Views</span>
+          <i data-lucide="eye" class="w-4 h-4 text-sky-600"></i>
+        </div>
+        <p class="font-serif text-3xl font-bold text-charcoal">{{ insights.total_views|format_number }}</p>
+        <p class="text-[11px] text-charcoal/55 mt-1">Across all your content</p>
+      </div>
+
+      <div class="bg-surface rounded-2xl shadow-card p-5 border border-stone/50">
+        <div class="flex items-center justify-between text-charcoal/50 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider">Likes Earned</span>
+          <i data-lucide="heart" class="w-4 h-4 text-terracotta"></i>
+        </div>
+        <p class="font-serif text-3xl font-bold text-terracotta">{{ insights.total_likes|format_number }}</p>
+        <p class="text-[11px] text-charcoal/55 mt-1">Community appreciation</p>
+      </div>
+
+      <div class="bg-surface rounded-2xl shadow-card p-5 border border-stone/50">
+        <div class="flex items-center justify-between text-charcoal/50 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider">Comments</span>
+          <i data-lucide="message-circle" class="w-4 h-4 text-sage"></i>
+        </div>
+        <p class="font-serif text-3xl font-bold text-charcoal">{{ insights.total_comments|format_number }}</p>
+        <p class="text-[11px] text-charcoal/55 mt-1">Reader discussions</p>
+      </div>
+
+      <div class="col-span-2 lg:col-span-1 bg-pine rounded-2xl shadow-card p-5 text-ivory border border-stone/20">
+        <div class="flex items-center justify-between text-ivory/70 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider">Engagement</span>
+          <i data-lucide="trending-up" class="w-4 h-4 text-terracotta"></i>
+        </div>
+        <p class="font-serif text-3xl font-bold text-ivory">{{ insights.engagement_rate }}%</p>
+        <p class="text-[11px] text-ivory/65 mt-1">(Likes + Comments) / Views</p>
+      </div>
+    </div>
+
+    <!-- Breakdown & Top Post Insights -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+      <!-- Content Type Breakdown -->
+      <div class="lg:col-span-7 bg-surface rounded-3xl shadow-card p-6 border border-stone/50">
+        <h2 class="font-serif text-xl font-bold text-charcoal mb-4 flex items-center gap-2">
+          <i data-lucide="bar-chart-3" class="w-5 h-5 text-terracotta"></i>
+          <span>Insights by Content Format</span>
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {% for key, label, icon, color in [
+            ('videos', 'Videos & Reels', 'video', 'text-terracotta bg-terracotta/10'),
+            ('photos', 'Photos', 'image', 'text-pine bg-pine/10'),
+            ('blogs', 'Blog Posts', 'book-open', 'text-amber-700 bg-amber-100')
+          ] %}
+          {% set b = insights.breakdown[key] %}
+          <div class="p-4 rounded-2xl bg-ivory/70 border border-stone/40">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="w-8 h-8 rounded-xl {{ color }} flex items-center justify-center">
+                <i data-lucide="{{ icon }}" class="w-4 h-4"></i>
+              </span>
+              <div>
+                <p class="text-xs font-bold text-charcoal">{{ label }}</p>
+                <p class="text-[11px] text-charcoal/55">{{ b.count }} published</p>
+              </div>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              <div class="flex justify-between">
+                <span class="text-charcoal/60">Views</span>
+                <span class="font-bold text-charcoal">{{ b.views|format_number }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-charcoal/60">Likes</span>
+                <span class="font-bold text-terracotta">{{ b.likes|format_number }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-charcoal/60">Comments</span>
+                <span class="font-bold text-pine">{{ b.comments|format_number }}</span>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Top Performing Post -->
+      <div class="lg:col-span-5 bg-surface rounded-3xl shadow-card p-6 border border-stone/50 flex flex-col justify-between">
+        <div>
+          <h2 class="font-serif text-xl font-bold text-charcoal mb-3 flex items-center gap-2">
+            <i data-lucide="award" class="w-5 h-5 text-amber-600"></i>
+            <span>Top Performing Post</span>
+          </h2>
+          {% if insights.top_row %}
+          {% set tp = insights.top_row.post %}
+          <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-ivory/80 border border-stone/40">
+            <img src="{{ tp.thumbnail_url }}" alt="Top post" class="w-16 h-16 rounded-xl object-cover border border-stone/40 flex-shrink-0">
+            <div class="min-w-0 flex-1">
+              <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-pine/10 text-pine mb-1">
+                {{ insights.top_row.kind_label }} · {{ tp.district_tag or 'Uttarakhand' }}
+              </span>
+              <h3 class="font-bold text-sm text-charcoal truncate">{{ tp.title or tp.content[:55] }}</h3>
+              <p class="text-xs text-charcoal/60 line-clamp-2 mt-0.5">{{ tp.content }}</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+            <div class="p-2.5 rounded-xl bg-ivory border border-stone/40">
+              <p class="text-sm font-bold text-charcoal">{{ insights.top_row.views }}</p>
+              <p class="text-[10px] text-charcoal/55 uppercase font-semibold">Views</p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-ivory border border-stone/40">
+              <p class="text-sm font-bold text-terracotta">{{ insights.top_row.likes }}</p>
+              <p class="text-[10px] text-charcoal/55 uppercase font-semibold">Likes</p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-ivory border border-stone/40">
+              <p class="text-sm font-bold text-pine">{{ insights.top_row.comments_count }}</p>
+              <p class="text-[10px] text-charcoal/55 uppercase font-semibold">Comments</p>
+            </div>
+          </div>
+          {% else %}
+          <p class="text-xs text-charcoal/60 py-6">Publish your first photo, video, or blog post to unlock performance insights.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div class="flex flex-wrap items-center gap-2">
+        {% for tab_key, tab_label, tab_count in [
+          ('all', 'All Posts', insights.total_posts),
+          ('videos', 'Videos', insights.breakdown.videos.count),
+          ('photos', 'Photos', insights.breakdown.photos.count),
+          ('blogs', 'Blogs', insights.breakdown.blogs.count)
+        ] %}
+        <a href="{{ url_for('auth.my_content', type=tab_key) }}"
+           class="px-4 py-2 rounded-full text-xs font-bold transition-colors border {{ 'bg-pine text-ivory border-pine shadow-xs' if active_type == tab_key else 'bg-surface text-charcoal/75 border-stone/60 hover:border-terracotta hover:text-terracotta' }}">
+          {{ tab_label }} ({{ tab_count }})
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Posts / Videos / Blogs List -->
+    {% if post_rows %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
+      {% for row in post_rows %}
+      {% set p = row.post %}
+      <div class="bg-surface rounded-2xl shadow-card border border-stone/50 p-4 flex flex-col justify-between gap-4">
+        <div class="flex items-start gap-4">
+          <div class="relative w-24 h-24 rounded-xl overflow-hidden border border-stone/40 flex-shrink-0 bg-charcoal/5">
+            {% if row.kind == 'videos' and p.media_url and (p.media_url.startswith('/static/') or p.media_url.startswith('data:video/') or p.media_url.endswith('.mp4')) %}
+            <video src="{{ p.media_url }}" class="w-full h-full object-cover" muted playsinline></video>
+            {% else %}
+            <img src="{{ p.thumbnail_url }}" alt="Post media" class="w-full h-full object-cover">
+            {% endif %}
+            <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-charcoal/80 text-white">
+              {{ row.kind_label }}
+            </span>
+          </div>
+
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 text-[11px] text-charcoal/55 mb-1">
+              <span class="font-semibold text-pine">{{ p.district_tag or 'Uttarakhand' }}</span>
+              <span>·</span>
+              <span>{{ p.created_at.strftime('%d %b %Y') }}</span>
+            </div>
+            <h3 class="font-serif font-bold text-base text-charcoal truncate">
+              {{ p.title or (p.content[:60] ~ ('...' if p.content|length > 60 else '')) }}
+            </h3>
+            <p class="text-xs text-charcoal/65 line-clamp-2 mt-1">{{ p.content }}</p>
+
+            <!-- Post Metrics -->
+            <div class="flex flex-wrap items-center gap-3 mt-3 text-xs font-semibold">
+              <span class="inline-flex items-center gap-1 text-charcoal/80" title="Views">
+                <i data-lucide="eye" class="w-3.5 h-3.5 text-sky-600"></i>
+                <span>{{ row.views }}</span>
+              </span>
+              <span class="inline-flex items-center gap-1 text-terracotta" title="Likes">
+                <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+                <span>{{ row.likes }}</span>
+              </span>
+              <span class="inline-flex items-center gap-1 text-pine" title="Comments">
+                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                <span>{{ row.comments_count }}</span>
+              </span>
+              <span class="text-[11px] text-charcoal/55 ml-auto">
+                {{ row.engagement_pct }}% eng.
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-stone/30">
+          <a href="{{ url_for('community.blog_detail', post_id=p.id) if p.media_type == 'blog' else url_for('community.index') }}"
+             class="text-xs font-bold text-pine hover:text-terracotta inline-flex items-center gap-1 transition-colors">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            <span>{{ 'Open Blog' if p.media_type == 'blog' else 'View in Community' }}</span>
+          </a>
+
+          <form action="{{ url_for('community.delete_post', post_id=p.id) }}" method="POST"
+                onsubmit="return confirm('Delete this {{ row.kind_label|lower }} permanently?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit"
+                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Delete</span>
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="bg-surface rounded-3xl border border-dashed border-stone/70 p-10 text-center mb-10">
+      <i data-lucide="sparkles" class="w-8 h-8 text-terracotta mx-auto mb-3"></i>
+      <h3 class="font-serif text-lg font-bold text-charcoal">No {{ active_type if active_type != 'all' else 'posts' }} yet</h3>
+      <p class="text-xs text-charcoal/60 mt-1 mb-4">Share your Uttarakhand photos, travel videos, or blogs to start earning views, likes, and comments.</p>
+      <div class="flex justify-center gap-3">
+        <a href="{{ url_for('community.index') }}#share-story" class="px-4 py-2 rounded-full bg-pine text-ivory text-xs font-bold">Post Photo / Video</a>
+        <a href="{{ url_for('community.create_blog') }}" class="px-4 py-2 rounded-full bg-terracotta text-white text-xs font-bold">Write a Blog</a>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Partner Events (if any) -->
+    {% if my_events %}
+    <div class="bg-surface rounded-3xl shadow-card p-6 border border-stone/50">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-serif text-xl font-bold text-charcoal">My Published Events &amp; Festivals</h2>
+        <a href="{{ url_for('business_dashboard.festival_new') }}" class="text-xs font-bold text-terracotta hover:underline">+ Add Event</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for fest in my_events %}
+        <div class="p-4 rounded-2xl bg-ivory/70 border border-stone/40 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold uppercase text-pine">{{ fest.district }} · {{ fest.month_name }}</span>
+            <h3 class="font-bold text-sm text-charcoal truncate">{{ fest.title }}</h3>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <a href="{{ url_for('culture.festival_by_slug', slug=fest.slug) }}" target="_blank"
+               class="px-3 py-1.5 rounded-xl border border-stone/60 text-xs font-semibold text-charcoal hover:bg-stone/20">View</a>
+            <form action="{{ url_for('business_dashboard.festival_delete', festival_id=fest.id) }}" method="POST"
+                  onsubmit="return confirm('Delete this event?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer">Delete</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

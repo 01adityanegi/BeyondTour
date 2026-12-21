@@ -44,7 +44,7 @@ class Config:
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = 'Lax'
     PERMANENT_SESSION_LIFETIME = timedelta(minutes=30)
-    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB max upload size
+    MAX_CONTENT_LENGTH = 25 * 1024 * 1024  # 25 MB max upload size
 
 
     GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')

@@ -32,6 +32,7 @@ function communityUploadModal() {
 
     caption: '',
     isSubmitting: false,
+    isCompressing: false,
 
     init() {
       // Refresh lucide icons when tabs change or modal opens
@@ -62,7 +63,7 @@ function communityUploadModal() {
       }
     },
 
-    processPhotoFiles(files) {
+    async processPhotoFiles(files) {
       const allowedExts = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
       const dt = new DataTransfer();
 
@@ -71,9 +72,18 @@ function communityUploadModal() {
         Array.from(this.$refs.photoInput.files).forEach(f => dt.items.add(f));
       }
 
-      Array.from(files).forEach(file => {
-        if (!file.type.startsWith('image/') && !allowedExts.includes(file.type)) {
-          return;
+      this.isCompressing = true;
+      for (const rawFile of Array.from(files)) {
+        if (!rawFile.type.startsWith('image/') && !allowedExts.includes(rawFile.type)) {
+          continue;
+        }
+        let file = rawFile;
+        if (rawFile.size > 350 * 1024 && rawFile.type !== 'image/gif') {
+          try {
+            file = await this.compressImageFile(rawFile, 1400, 0.84);
+          } catch (_) {
+            file = rawFile;
+          }
         }
         dt.items.add(file);
 
@@ -86,11 +96,43 @@ function communityUploadModal() {
           });
         };
         reader.readAsDataURL(file);
-      });
+      }
 
       if (this.$refs.photoInput) {
         this.$refs.photoInput.files = dt.files;
       }
+      this.isCompressing = false;
+    },
+
+    compressImageFile(file, maxDim = 1400, quality = 0.84) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const objUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(objUrl);
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          canvas.toBlob((blob) => {
+            if (!blob) return reject(new Error('Compression failed'));
+            const base = (file.name || 'photo').replace(/\.[^.]+$/, '');
+            resolve(new File([blob], base + '.jpg', { type: 'image/jpeg', lastModified: Date.now() }));
+          }, 'image/jpeg', quality);
+        };
+        img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('Image load failed')); };
+        img.src = objUrl;
+      });
     },
 
     removePhoto(index) {
@@ -211,6 +253,11 @@ function communityUploadModal() {
     // SUBMIT VALIDATION & FEEDBACK
     // -------------------------------------------------------------
     submitForm(e) {
+      if (this.isCompressing) {
+        alert('Please wait a moment while your photos are being optimized.');
+        e.preventDefault();
+        return;
+      }
       if (!this.caption.trim()) {
         alert('Please provide a caption or story for your mountain post.');
         e.preventDefault();

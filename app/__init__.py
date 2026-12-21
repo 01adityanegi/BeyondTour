@@ -115,6 +115,14 @@ def create_app(config_class=Config):
         from flask import render_template
         return render_template('errors/500.html', title='Server Error (500) — Beyond Tour'), 500
 
+    @app.errorhandler(413)
+    def request_entity_too_large(e):
+        from flask import request, redirect, url_for, flash, jsonify
+        if request.is_json or request.path.endswith('/upload-media') or request.path.endswith('/upload'):
+            return jsonify({'error': 'File is too large. Please upload a smaller file or paste a YouTube/video URL.'}), 413
+        flash('Uploaded file is too large. Please use smaller photos or paste a YouTube/video URL.', 'warning')
+        return redirect(request.referrer or url_for('community.index'))
+
     # Create tables (dev convenience)
     with app.app_context():
         _ensure_sqlite_columns()
@@ -180,6 +188,9 @@ def _ensure_sqlite_columns():
                 db.session.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub VARCHAR(120)"))
                 db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_google_sub ON users (google_sub)"))
                 db.session.execute(text("ALTER TABLE users ALTER COLUMN avatar_url TYPE TEXT"))
+                db.session.execute(text("ALTER TABLE community_posts ALTER COLUMN media_url TYPE TEXT"))
+                db.session.execute(text("ALTER TABLE community_posts ADD COLUMN IF NOT EXISTS views_count INTEGER DEFAULT 0"))
+                db.session.execute(text("ALTER TABLE taxi_drivers ADD COLUMN IF NOT EXISTS promo_video_url TEXT"))
                 db.session.commit()
             return
 
@@ -222,6 +233,7 @@ def _ensure_sqlite_columns():
                 ('trips_completed', 'INTEGER DEFAULT 25'),
                 ('features', "VARCHAR(200) DEFAULT 'AC, Roof Carrier, Hill Assist'"),
                 ('vehicle_image', 'VARCHAR(500)'),
+                ('promo_video_url', 'TEXT'),
             ],
             'audit_logs': [
                 ('reason', 'TEXT'),
@@ -229,6 +241,7 @@ def _ensure_sqlite_columns():
             ],
             'community_posts': [
                 ('title', 'VARCHAR(220)'),
+                ('views_count', 'INTEGER DEFAULT 0'),
             ],
         }
         for table, additions in table_updates.items():

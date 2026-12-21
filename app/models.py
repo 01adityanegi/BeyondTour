@@ -310,7 +310,7 @@ class CommunityPost(BaseModel):
     title = db.Column(db.String(220))
     content = db.Column(db.Text, nullable=False)
     media_type = db.Column(db.String(30), default='photo')  # photo | video | youtube | youtube_shorts | instagram | blog
-    media_url = db.Column(db.String(500))                  # URL for video or Instagram post/reel
+    media_url = db.Column(db.Text)                          # URL or data URL for photo/video/embed
     images = db.Column(db.Text)                            # JSON array of photo URLs
     district_tag = db.Column(db.String(100))               # e.g. Nainital, Almora
     destination_tag = db.Column(db.String(200))
@@ -319,6 +319,7 @@ class CommunityPost(BaseModel):
     video_format = db.Column(db.String(20), default='16:9') # '16:9' (YouTube Video) | '9:16' (YouTube Shorts)
     aspect_ratio = db.Column(db.String(20), default='4:5') # '4:5' (Instagram Portrait) | '1:1' (Instagram Square) | '16:9' | '9:16'
     likes_count = db.Column(db.Integer, default=0)
+    views_count = db.Column(db.Integer, default=0)
     is_hidden = db.Column(db.Boolean, default=False)
     is_flagged = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -425,6 +426,7 @@ class TaxiDriver(BaseModel):
     bio = db.Column(db.Text)
     profile_image = db.Column(db.String(500))
     vehicle_image = db.Column(db.String(500))
+    promo_video_url = db.Column(db.Text)
     verified = db.Column(db.Boolean, default=False)
     featured = db.Column(db.Boolean, default=False)
     is_available = db.Column(db.Boolean, default=True)

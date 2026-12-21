@@ -1,9 +1,15 @@
+import base64
+import hashlib
+import io
 import json
 import re
 import os
+import time
 from datetime import datetime
+from urllib.parse import urlparse
+import requests
 from werkzeug.utils import secure_filename
-from flask import render_template, request, redirect, url_for, flash, jsonify, current_app
+from flask import render_template, request, redirect, url_for, flash, jsonify, current_app, abort
 from flask_login import login_required, current_user
 from app.blueprints.community import bp
 from app.extensions import db
@@ -17,6 +23,108 @@ ALLOWED_IMG_EXTS = {'jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'}
 ALLOWED_VID_EXTS = {'mp4', 'webm', 'mov', 'm4v'}
 
 from app.district_cards import get_community_location_cards
+
+
+def _upload_community_cloudinary(raw_bytes: bytes, filename: str, resource_type: str = 'image') -> str | None:
+    """Upload community media to Cloudinary when CLOUDINARY_URL is configured."""
+    cloudinary_url = (current_app.config.get('CLOUDINARY_URL') or '').strip()
+    if not cloudinary_url.startswith('cloudinary://'):
+        return None
+    try:
+        parsed = urlparse(cloudinary_url)
+        cloud_name = parsed.hostname
+        api_key = parsed.username
+        api_secret = parsed.password
+        if not (cloud_name and api_key and api_secret):
+            return None
+        timestamp = int(time.time())
+        folder = 'beyondtour/community'
+        to_sign = f"folder={folder}&timestamp={timestamp}{api_secret}"
+        signature = hashlib.sha1(to_sign.encode('utf-8')).hexdigest()
+        resp = requests.post(
+            f"https://api.cloudinary.com/v1_1/{cloud_name}/{resource_type}/upload",
+            data={'api_key': api_key, 'timestamp': str(timestamp), 'folder': folder, 'signature': signature},
+            files={'file': (filename, raw_bytes)},
+            timeout=20,
+        )
+        if resp.ok:
+            return resp.json().get('secure_url')
+    except Exception:
+        current_app.logger.exception('Cloudinary community upload failed')
+    return None
+
+
+def _encode_community_jpeg_data_url(raw_bytes: bytes, max_size: int = 1280, quality: int = 82) -> str | None:
+    """Re-encode image bytes into a crisp, compact JPEG data URL for Vercel/DB storage."""
+    try:
+        from PIL import Image, ImageOps
+        img = Image.open(io.BytesIO(raw_bytes))
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ('RGBA', 'LA', 'P'):
+            bg = Image.new('RGB', img.size, (247, 243, 236))
+            if img.mode == 'P':
+                img = img.convert('RGBA')
+            bg.paste(img, mask=img.split()[-1] if 'A' in img.getbands() else None)
+            img = bg
+        elif img.mode != 'RGB':
+            img = img.convert('RGB')
+        img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, format='JPEG', quality=quality, optimize=True)
+        b64 = base64.b64encode(buf.getvalue()).decode('ascii')
+        return f"data:image/jpeg;base64,{b64}"
+    except Exception:
+        return None
+
+
+def _save_community_image_bytes(raw_bytes: bytes, prefix: str, orig_fn: str) -> str | None:
+    """Save community photo via Cloudinary, local disk when writable, or compact data URL on Vercel."""
+    if not raw_bytes:
+        return None
+    cloud_url = _upload_community_cloudinary(raw_bytes, orig_fn, resource_type='image')
+    if cloud_url:
+        return cloud_url
+
+    if not os.environ.get('VERCEL'):
+        try:
+            upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'community')
+            os.makedirs(upload_folder, exist_ok=True)
+            timestamp = int(datetime.utcnow().timestamp())
+            safe_name = f"{prefix}_{current_user.id}_{timestamp}_{os.urandom(2).hex()}_{orig_fn}"
+            with open(os.path.join(upload_folder, safe_name), 'wb') as out:
+                out.write(raw_bytes)
+            return f"/static/uploads/community/{safe_name}"
+        except OSError:
+            pass
+
+    return _encode_community_jpeg_data_url(raw_bytes)
+
+
+def _save_community_video_bytes(raw_bytes: bytes, prefix: str, orig_fn: str, ext: str) -> tuple[str | None, str | None]:
+    """Save community video via Cloudinary, local disk when writable, or data URL (<3.5 MB) on Vercel."""
+    if not raw_bytes:
+        return None, 'Empty video file.'
+    cloud_url = _upload_community_cloudinary(raw_bytes, orig_fn, resource_type='video')
+    if cloud_url:
+        return cloud_url, None
+
+    mime = 'video/webm' if ext == 'webm' else ('video/quicktime' if ext == 'mov' else 'video/mp4')
+    if not os.environ.get('VERCEL'):
+        try:
+            upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'community')
+            os.makedirs(upload_folder, exist_ok=True)
+            timestamp = int(datetime.utcnow().timestamp())
+            safe_name = f"{prefix}_{current_user.id}_{timestamp}_{os.urandom(2).hex()}_{orig_fn}"
+            with open(os.path.join(upload_folder, safe_name), 'wb') as out:
+                out.write(raw_bytes)
+            return f"/static/uploads/community/{safe_name}", None
+        except OSError:
+            pass
+
+    if len(raw_bytes) > 3.5 * 1024 * 1024:
+        return None, 'Video exceeds 3.5 MB on serverless hosting. Please paste a YouTube or Shorts link instead.'
+    b64 = base64.b64encode(raw_bytes).decode('ascii')
+    return f"data:{mime};base64,{b64}", None
 
 @bp.route('/')
 def index():
@@ -91,6 +199,8 @@ def post_detail(post_id):
     post = CommunityPost.query.get_or_404(post_id)
     if post.media_type == 'blog' and not request.headers.get('HX-Request'):
         return redirect(url_for('community.blog_detail', post_id=post.id))
+    post.views_count = (post.views_count or 0) + 1
+    db.session.commit()
     user_liked = False
     if current_user.is_authenticated:
         user_liked = PostLike.query.filter_by(user_id=current_user.id, post_id=post.id).first() is not None
@@ -111,19 +221,15 @@ def create_blog():
             flash('Please enter both a blog title and your story.', 'warning')
             return render_template('community/blog_new.html', title='Write a Travel Blog — Beyond Tour')
 
-        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'community')
-        os.makedirs(upload_folder, exist_ok=True)
-        timestamp = int(datetime.utcnow().timestamp())
-
         images_list = []
         for idx, pf in enumerate(request.files.getlist('photo_files')):
             if pf and pf.filename:
                 orig_pfn = secure_filename(pf.filename)
                 pext = orig_pfn.rsplit('.', 1)[-1].lower() if '.' in orig_pfn else ''
                 if pext in ALLOWED_IMG_EXTS:
-                    safe_pname = f"blog_img_{current_user.id}_{timestamp}_{idx}_{orig_pfn}"
-                    pf.save(os.path.join(upload_folder, safe_pname))
-                    images_list.append(f"/static/uploads/community/{safe_pname}")
+                    saved_img = _save_community_image_bytes(pf.read(), f"blog_img_{idx}", orig_pfn)
+                    if saved_img:
+                        images_list.append(saved_img)
 
         media_url = None
         youtube_id = None
@@ -132,9 +238,11 @@ def create_blog():
             orig_vfn = secure_filename(video_file.filename)
             vext = orig_vfn.rsplit('.', 1)[-1].lower() if '.' in orig_vfn else ''
             if vext in ALLOWED_VID_EXTS:
-                safe_vname = f"blog_vid_{current_user.id}_{timestamp}_{orig_vfn}"
-                video_file.save(os.path.join(upload_folder, safe_vname))
-                media_url = f"/static/uploads/community/{safe_vname}"
+                saved_vid, v_err = _save_community_video_bytes(video_file.read(), "blog_vid", orig_vfn, vext)
+                if v_err:
+                    flash(v_err, 'warning')
+                elif saved_vid:
+                    media_url = saved_vid
 
         if not media_url and youtube_url:
             yt_m = YT_SHORTS_REGEX.search(youtube_url) or YT_VIDEO_REGEX.search(youtube_url)
@@ -173,6 +281,9 @@ def blog_detail(post_id):
         flash('This post is currently unavailable.', 'warning')
         return redirect(url_for('community.index'))
 
+    post.views_count = (post.views_count or 0) + 1
+    db.session.commit()
+
     user_liked = False
     if current_user.is_authenticated:
         user_liked = PostLike.query.filter_by(user_id=current_user.id, post_id=post.id).first() is not None
@@ -208,10 +319,6 @@ def upload_media():
         except Exception:
             db.session.rollback()
 
-    upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'community')
-    os.makedirs(upload_folder, exist_ok=True)
-    timestamp = int(datetime.utcnow().timestamp())
-
     if 'file' not in request.files:
         return jsonify({'error': 'No file part in request'}), 400
 
@@ -221,25 +328,26 @@ def upload_media():
 
     orig_fn = secure_filename(f.filename)
     ext = orig_fn.rsplit('.', 1)[-1].lower() if '.' in orig_fn else ''
+    raw_bytes = f.read()
 
     if ext in ALLOWED_IMG_EXTS:
         media_kind = 'image'
-        safe_fn = f"comm_img_{current_user.id}_{timestamp}_{orig_fn}"
+        public_url = _save_community_image_bytes(raw_bytes, 'comm_img', orig_fn)
+        if not public_url:
+            return jsonify({'error': 'Could not process image file.'}), 400
     elif ext in ALLOWED_VID_EXTS:
         media_kind = 'video'
-        safe_fn = f"comm_vid_{current_user.id}_{timestamp}_{orig_fn}"
+        public_url, v_err = _save_community_video_bytes(raw_bytes, 'comm_vid', orig_fn, ext)
+        if v_err or not public_url:
+            return jsonify({'error': v_err or 'Could not save video file.'}), 400
     else:
         return jsonify({'error': f"Unsupported format (.{ext}). Allowed: JPG, PNG, WEBP, MP4, WEBM, MOV"}), 400
-
-    dest = os.path.join(upload_folder, safe_fn)
-    f.save(dest)
-    public_url = f"/static/uploads/community/{safe_fn}"
 
     return jsonify({
         'status': 'success',
         'url': public_url,
         'media_type': media_kind,
-        'filename': safe_fn
+        'filename': orig_fn
     })
 
 
@@ -283,10 +391,6 @@ def create_post():
     youtube_id = None
     images_list = []
 
-    upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'community')
-    os.makedirs(upload_folder, exist_ok=True)
-    timestamp = int(datetime.utcnow().timestamp())
-
     # 1. Process direct photo file uploads (drag-and-drop or file input)
     photo_files = request.files.getlist('photo_files')
     if not photo_files or (len(photo_files) == 1 and not photo_files[0].filename):
@@ -300,9 +404,9 @@ def create_post():
             orig_pfn = secure_filename(pf.filename)
             pext = orig_pfn.rsplit('.', 1)[-1].lower() if '.' in orig_pfn else ''
             if pext in ALLOWED_IMG_EXTS:
-                safe_pname = f"post_img_{current_user.id}_{timestamp}_{orig_pfn}"
-                pf.save(os.path.join(upload_folder, safe_pname))
-                images_list.append(f"/static/uploads/community/{safe_pname}")
+                saved_img = _save_community_image_bytes(pf.read(), 'post_img', orig_pfn)
+                if saved_img:
+                    images_list.append(saved_img)
 
     # 2. Process direct video file uploads (drag-and-drop or file input)
     video_file = request.files.get('video_file')
@@ -310,9 +414,11 @@ def create_post():
         orig_vfn = secure_filename(video_file.filename)
         vext = orig_vfn.rsplit('.', 1)[-1].lower() if '.' in orig_vfn else ''
         if vext in ALLOWED_VID_EXTS:
-            safe_vname = f"post_vid_{current_user.id}_{timestamp}_{orig_vfn}"
-            video_file.save(os.path.join(upload_folder, safe_vname))
-            media_url = f"/static/uploads/community/{safe_vname}"
+            saved_vid, v_err = _save_community_video_bytes(video_file.read(), 'post_vid', orig_vfn, vext)
+            if v_err:
+                flash(v_err, 'warning')
+                return redirect(url_for('community.index'))
+            media_url = saved_vid
             media_type = 'video'
 
     # 3. Handle media types & embedded URLs
@@ -412,6 +518,7 @@ def create_post():
 
     post = CommunityPost(
         user_id=current_user.id,
+        title=(request.form.get('title') or '').strip() or None,
         content=content,
         media_type=media_type,
         media_url=media_url,
@@ -422,13 +529,35 @@ def create_post():
         images=json.dumps(images_list) if images_list else None,
         district_tag=district_tag,
         destination_tag=district_tag,
-        likes_count=0
+        likes_count=0,
+        views_count=0
     )
     db.session.add(post)
     db.session.commit()
 
     flash('Story published to the community!', 'success')
+    redirect_to = (request.form.get('redirect_to') or '').strip()
+    if redirect_to.startswith('/'):
+        return redirect(redirect_to)
     return redirect(url_for('community.index'))
+
+
+@bp.route('/<int:post_id>/delete', methods=['POST'])
+@login_required
+def delete_post(post_id):
+    post = CommunityPost.query.get_or_404(post_id)
+    if post.user_id != current_user.id and current_user.role not in ('admin', 'tourism_board'):
+        abort(403)
+
+    PostLike.query.filter_by(post_id=post.id).delete()
+    Comment.query.filter_by(post_id=post.id).delete()
+    db.session.delete(post)
+    db.session.commit()
+
+    if request.headers.get('HX-Request'):
+        return ''
+    flash('Post deleted successfully.', 'info')
+    return redirect(request.referrer or url_for('auth.my_content'))
 
 
 @bp.route('/<int:post_id>/like', methods=['POST'])

@@ -6,17 +6,23 @@
   <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
 
     <!-- Header -->
-    <div class="flex items-center justify-between mb-8 pb-4 border-b border-stone">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-8 pb-4 border-b border-stone">
       <div>
         <span class="text-xs font-semibold uppercase tracking-widest text-terracotta mb-1 block">Account Settings</span>
         <h1 class="font-serif text-3xl font-bold text-charcoal">My Profile</h1>
       </div>
-      {% if user.role not in ['guide', 'hotel_owner', 'local_business', 'taxi_driver', 'business'] %}
-      <a href="{{ url_for('my_trips.index') }}" class="text-xs text-terracotta hover:underline font-semibold flex items-center gap-1">
-        <i data-lucide="map" class="w-4 h-4"></i>
-        <span>My Saved Trips</span>
-      </a>
-      {% endif %}
+      <div class="flex items-center gap-4">
+        <a href="{{ url_for('auth.my_content') }}" class="px-4 py-2 rounded-full bg-pine hover:bg-charcoal text-ivory text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-terracotta"></i>
+          <span>My Posts, Blogs &amp; Insights</span>
+        </a>
+        {% if user.role not in ['guide', 'hotel_owner', 'local_business', 'taxi_driver', 'business'] %}
+        <a href="{{ url_for('my_trips.index') }}" class="text-xs text-terracotta hover:underline font-semibold flex items-center gap-1">
+          <i data-lucide="map" class="w-4 h-4"></i>
+          <span>My Saved Trips</span>
+        </a>
+        {% endif %}
+      </div>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-8">

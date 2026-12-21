@@ -8,7 +8,7 @@ from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from app.blueprints.business_dashboard import bp
 from app.extensions import db
-from app.models import Hotel, Guide, LocalBusiness, Booking, Review, Destination, AuditLog, CultureEntry
+from app.models import Hotel, Guide, LocalBusiness, TaxiDriver, Booking, Review, Destination, AuditLog, CultureEntry, CommunityPost
 
 
 def slugify(text):
@@ -51,13 +51,16 @@ def index():
     # Also check if user has a guide profile or local business
     guide = Guide.query.filter(db.or_(Guide.user_id == current_user.id, Guide.name == current_user.name)).first()
     businesses = LocalBusiness.query.filter_by(user_id=current_user.id).all()
-    festivals = []
     if guide:
-        festivals = CultureEntry.query.filter_by(guide_id=guide.id).order_by(CultureEntry.created_at.desc()).all()
-    if not festivals:
+        festivals = CultureEntry.query.filter(
+            db.or_(CultureEntry.guide_id == guide.id, CultureEntry.guide_name == current_user.name)
+        ).order_by(CultureEntry.created_at.desc()).all()
+    else:
         festivals = CultureEntry.query.filter_by(guide_name=current_user.name).order_by(CultureEntry.created_at.desc()).all()
     if not festivals and current_user.role == 'admin':
         festivals = CultureEntry.query.filter_by(entry_type='festival').order_by(CultureEntry.created_at.desc()).limit(8).all()
+
+    my_posts = CommunityPost.query.filter_by(user_id=current_user.id).order_by(CommunityPost.created_at.desc()).all()
 
     return render_template(
         'business_dashboard/index.html',
@@ -66,6 +69,7 @@ def index():
         guide=guide,
         businesses=businesses,
         festivals=festivals,
+        my_posts=my_posts,
         bookings=recent_bookings,
         total_revenue=total_revenue
     )
@@ -280,14 +284,19 @@ def _load_owned_target(target_type: str, target_id: int):
         if obj.user_id != current_user.id and current_user.role != 'admin':
             abort(403)
         return obj, 'gallery_images', 'cover_image_url'
+    if target_type == 'taxi':
+        obj = TaxiDriver.query.get_or_404(target_id)
+        if obj.user_id != current_user.id and current_user.role != 'admin':
+            abort(403)
+        return obj, None, 'vehicle_image'
     abort(400)
 
 
 @bp.route('/promo/upload', methods=['POST'])
 @login_required
 def promo_upload():
-    """Upload promotional photos and/or video for Homestays, Guides, or Local Businesses."""
-    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'admin']:
+    """Upload promotional photos and/or video for Homestays, Guides, Taxis, or Local Businesses."""
+    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'taxi_driver', 'admin']:
         return jsonify({'success': False, 'error': 'Business account required.'}), 403
 
     target_type = (request.form.get('target_type') or '').strip()
@@ -298,31 +307,32 @@ def promo_upload():
     obj, gallery_attr, cover_attr = _load_owned_target(target_type, target_id)
 
     # Parse existing gallery
-    raw_gallery = getattr(obj, gallery_attr)
+    raw_gallery = getattr(obj, gallery_attr) if gallery_attr else None
     try:
         gallery = json.loads(raw_gallery) if raw_gallery and raw_gallery.strip().startswith('[') else []
     except Exception:
         gallery = []
 
     uploaded_photos = []
-    for f in request.files.getlist('photos'):
-        if not f or not f.filename:
-            continue
-        ext = os.path.splitext(f.filename)[1].lower().lstrip('.') or 'jpg'
-        if ext not in ('jpg', 'jpeg', 'png', 'webp'):
-            return jsonify({'success': False, 'error': f'Unsupported photo format: {f.filename}'}), 400
-        saved_url = _save_promo_photo_bytes(f.read(), target_type, target_id, ext)
-        if not saved_url:
-            return jsonify({'success': False, 'error': f'Invalid image file: {f.filename}'}), 400
-        gallery.append(saved_url)
-        uploaded_photos.append(saved_url)
-        if not getattr(obj, cover_attr):
-            setattr(obj, cover_attr, saved_url)
+    if gallery_attr:
+        for f in request.files.getlist('photos'):
+            if not f or not f.filename:
+                continue
+            ext = os.path.splitext(f.filename)[1].lower().lstrip('.') or 'jpg'
+            if ext not in ('jpg', 'jpeg', 'png', 'webp'):
+                return jsonify({'success': False, 'error': f'Unsupported photo format: {f.filename}'}), 400
+            saved_url = _save_promo_photo_bytes(f.read(), target_type, target_id, ext)
+            if not saved_url:
+                return jsonify({'success': False, 'error': f'Invalid image file: {f.filename}'}), 400
+            gallery.append(saved_url)
+            uploaded_photos.append(saved_url)
+            if not getattr(obj, cover_attr):
+                setattr(obj, cover_attr, saved_url)
 
-    if uploaded_photos:
-        setattr(obj, gallery_attr, json.dumps(gallery))
-        if target_type == 'guide' and obj.profile_image and not current_user.avatar_url:
-            current_user.avatar_url = obj.profile_image
+        if uploaded_photos:
+            setattr(obj, gallery_attr, json.dumps(gallery))
+            if target_type == 'guide' and obj.profile_image and not current_user.avatar_url:
+                current_user.avatar_url = obj.profile_image
 
     saved_video_url = None
     video_url_input = (request.form.get('video_url') or '').strip()
@@ -351,6 +361,41 @@ def promo_upload():
         'gallery': gallery,
         'promo_video_url': obj.promo_video_url,
     })
+
+
+@bp.route('/promo/delete', methods=['POST'])
+@login_required
+def promo_delete():
+    """Delete promo video or a specific promo photo from an owned partner listing."""
+    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'taxi_driver', 'admin']:
+        return jsonify({'success': False, 'error': 'Business account required.'}), 403
+
+    payload = request.get_json(silent=True) or request.form
+    target_type = (payload.get('target_type') or '').strip()
+    target_id = int(payload.get('target_id') or 0)
+    kind = (payload.get('kind') or 'video').strip().lower()
+    photo_url = (payload.get('photo_url') or '').strip()
+
+    obj, gallery_attr, _ = _load_owned_target(target_type, target_id)
+    if kind == 'video':
+        obj.promo_video_url = None
+        db.session.commit()
+        log_audit('delete', target_type, target_id, 'Deleted promo video')
+        return jsonify({'success': True, 'promo_video_url': ''})
+
+    if kind == 'photo' and gallery_attr and photo_url:
+        raw_gallery = getattr(obj, gallery_attr)
+        try:
+            gallery = json.loads(raw_gallery) if raw_gallery and raw_gallery.strip().startswith('[') else []
+        except Exception:
+            gallery = []
+        gallery = [u for u in gallery if u != photo_url]
+        setattr(obj, gallery_attr, json.dumps(gallery))
+        db.session.commit()
+        log_audit('delete', target_type, target_id, 'Deleted promo photo')
+        return jsonify({'success': True, 'gallery': gallery})
+
+    return jsonify({'success': False, 'error': 'Invalid delete request.'}), 400
 
 
 @bp.route('/hotel/<int:hotel_id>/upload-photo', methods=['POST'])
@@ -546,8 +591,8 @@ def festival_upload_media():
 @bp.route('/festivals/new', methods=['GET', 'POST'])
 @login_required
 def festival_new():
-    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'admin']:
-        flash('Guide credentials required to publish cultural festivals and events.', 'warning')
+    if current_user.role not in ['business', 'hotel_owner', 'local_business', 'guide', 'taxi_driver', 'admin']:
+        flash('Partner account required to publish festivals and events.', 'warning')
         return redirect(url_for('main.index'))
 
     guide = Guide.query.filter(db.or_(Guide.user_id == current_user.id, Guide.name == current_user.name)).first()

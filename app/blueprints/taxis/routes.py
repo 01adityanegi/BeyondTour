@@ -362,12 +362,18 @@ def driver_dashboard():
                 })
                 cur_d += timedelta(days=1)
 
+    from app.models import CommunityPost, CultureEntry
+    my_posts = CommunityPost.query.filter_by(user_id=current_user.id).order_by(CommunityPost.created_at.desc()).all()
+    my_events = CultureEntry.query.filter_by(guide_name=current_user.name).order_by(CultureEntry.created_at.desc()).all()
+
     return render_template(
         'taxis/dashboard.html',
         taxi=taxi,
         bookings=bookings,
         total_payout=total_payout,
         booked_calendar_json=json.dumps(booked_calendar),
+        my_posts=my_posts,
+        my_events=my_events,
         title='Taxi Driver Hub — Beyond Tour'
     )
 
