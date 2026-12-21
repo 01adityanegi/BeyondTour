@@ -8,7 +8,12 @@
        modalOpen: false,
        shareModalOpen: false,
        activeDistrict: '{{ active_district }}',
-       activeFormat: '{{ active_format }}'
+       activeFormat: '{{ active_format }}',
+       init() {
+         if (window.location.hash === '#share-story') {
+           this.shareModalOpen = true;
+         }
+       }
      }"
      @keydown.escape.window="modalOpen = false; shareModalOpen = false">
 
@@ -37,7 +42,7 @@
           <i data-lucide="pen-square" class="w-4 h-4"></i>
           <span>Write Blog Post</span>
         </a>
-        <button type="button" @click="shareModalOpen = true"
+        <button type="button" @click.stop="shareModalOpen = true"
                 class="px-5 py-2.5 rounded-full bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           <span>Share Trip Story</span>
@@ -155,17 +160,17 @@
   </div>
 
   <!-- + Share Your Trip Story Modal -->
-  <div x-show="shareModalOpen" x-cloak x-transition.opacity.duration.200ms style="display: none;"
+  <div x-show="shareModalOpen" x-cloak style="display: none;"
+       @click.self="shareModalOpen = false"
        class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-sm"
-       x-transition:enter="transition ease-out duration-300"
+       x-transition:enter="transition ease-out duration-200"
        x-transition:enter-start="opacity-0"
        x-transition:enter-end="opacity-100"
-       x-transition:leave="transition ease-in duration-200"
+       x-transition:leave="transition ease-in duration-150"
        x-transition:leave-start="opacity-100"
        x-transition:leave-end="opacity-0">
 
-    <div @click.away="shareModalOpen = false"
-         class="bg-surface rounded-3xl overflow-hidden shadow-2xl border border-stone/50 max-w-2xl w-full max-h-[92vh] flex flex-col p-6 sm:p-8"
+    <div class="bg-surface rounded-3xl overflow-hidden shadow-2xl border border-stone/50 max-w-2xl w-full max-h-[92vh] flex flex-col p-6 sm:p-8"
          x-data="communityUploadModal()">
 
       <!-- Modal Header -->
@@ -179,7 +184,7 @@
             <p class="text-[11px] text-charcoal/50">Uttarakhand mountain experiences · Photos, Videos & Stories</p>
           </div>
         </div>
-        <button @click="shareModalOpen = false" class="text-charcoal/40 hover:text-charcoal p-1 transition-colors">
+        <button type="button" @click="shareModalOpen = false" class="text-charcoal/40 hover:text-charcoal p-1 transition-colors cursor-pointer">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
