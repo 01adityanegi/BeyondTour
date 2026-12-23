@@ -71,15 +71,19 @@ def login():
             remember = request.form.get('remember') == 'on'
             
             user = User.query.filter_by(email=email).first()
-            if user and user.is_active_account and user.check_password(password):
+            if user and not user.is_active_account:
+                flash('Your account is currently suspended. Please contact support.', 'danger')
+            elif user and not user.password_hash and user.auth_provider == 'google':
+                flash('This account was created with Google. Please click the Google button above to sign in.', 'info')
+            elif user and user.is_active_account and user.check_password(password):
                 # Keep session persistent across serverless requests (30d if remember checked, 14d otherwise)
                 duration = timedelta(days=30) if remember else timedelta(days=14)
                 login_user(user, remember=True, duration=duration)
-                next_page = request.args.get('next')
+                next_page = request.form.get('next') or request.args.get('next')
                 flash(f'Welcome back, {user.name}!', 'success')
                 return _post_login_redirect(user, next_page)
-            
-            flash('Invalid email or password.', 'danger')
+            else:
+                flash('Invalid email or password.', 'danger')
 
         elif login_type == 'phone':
             phone = request.form.get('phone', '').strip()

@@ -80,9 +80,12 @@
       </div>
 
       <!-- Form 1: Email + Password -->
-      <form method="POST" x-show="method === 'email'" class="space-y-4">
+      <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) if request.args.get('next') else url_for('auth.login') }}" x-show="method === 'email'" class="space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="login_type" value="email">
+        {% if request.args.get('next') %}
+        <input type="hidden" name="next" value="{{ request.args.get('next') }}">
+        {% endif %}
 
         <div>
           <label class="block text-xs font-semibold text-charcoal/80 mb-1.5">Email Address</label>
