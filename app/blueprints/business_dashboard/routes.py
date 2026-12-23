@@ -433,10 +433,17 @@ def hotel_upload_photo(hotel_id):
 @bp.route('/guide/edit')
 @login_required
 def guide_edit():
-    guide = Guide.query.filter_by(name=current_user.name).first()
+    if current_user.role not in ['guide', 'admin', 'business', 'hotel_owner', 'local_business']:
+        flash('Guide account required.', 'warning')
+        return redirect(url_for('main.index'))
+
+    guide = Guide.query.filter(
+        db.or_(Guide.user_id == current_user.id, Guide.name == current_user.name)
+    ).first()
     if not guide:
         # Create initial guide draft for user
         guide = Guide(
+            user_id=current_user.id,
             name=current_user.name,
             district='Chamoli',
             daily_rate=2000,
@@ -445,11 +452,14 @@ def guide_edit():
             specialties='High altitude treks, valley temple lore',
             status='pending',
             verified=False,
-            profile_image='https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&q=80'
+            profile_image=current_user.avatar_url or 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&q=80'
         )
         db.session.add(guide)
         db.session.commit()
         log_audit('create', 'guide', guide.id, f"Created guide profile draft for {guide.name}")
+    elif not guide.user_id:
+        guide.user_id = current_user.id
+        db.session.commit()
 
     lang = request.args.get('lang', 'en').lower()
     return render_template(
@@ -460,12 +470,45 @@ def guide_edit():
     )
 
 
+@bp.route('/guide/<int:guide_id>/upload-photo', methods=['POST'])
+@login_required
+def guide_upload_photo(guide_id):
+    """Upload and save a guide's profile photo (Vercel-safe & synced with User.avatar_url)."""
+    guide = Guide.query.get_or_404(guide_id)
+    if guide.user_id != current_user.id and guide.name != current_user.name and current_user.role != 'admin':
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 403
+
+    if not guide.user_id and guide.name == current_user.name:
+        guide.user_id = current_user.id
+
+    f = request.files.get('photo') or request.files.get('file')
+    if not f or not f.filename:
+        return jsonify({'success': False, 'error': 'No photo selected.'}), 400
+
+    ext = os.path.splitext(f.filename)[1].lower().lstrip('.') or 'jpg'
+    if ext not in ('jpg', 'jpeg', 'png', 'webp'):
+        return jsonify({'success': False, 'error': 'Unsupported file type. Use JPG, PNG, or WEBP.'}), 400
+
+    saved_url = _save_promo_photo_bytes(f.read(), 'guide', guide.id, ext)
+    if not saved_url:
+        return jsonify({'success': False, 'error': 'Invalid image file.'}), 400
+
+    guide.profile_image = saved_url
+    if guide.user_id == current_user.id:
+        current_user.avatar_url = saved_url
+    db.session.commit()
+    log_audit('update', 'guide', guide.id, 'Updated guide profile photo')
+    return jsonify({'success': True, 'image_url': saved_url})
+
+
 @bp.route('/guide/<int:guide_id>/autosave', methods=['POST'])
 @login_required
 def guide_autosave(guide_id):
     guide = Guide.query.get_or_404(guide_id)
-    if guide.name != current_user.name and current_user.role != 'admin':
+    if guide.user_id != current_user.id and guide.name != current_user.name and current_user.role != 'admin':
         return jsonify({'error': 'Unauthorized'}), 403
+    if not guide.user_id and guide.name == current_user.name:
+        guide.user_id = current_user.id
 
     data = request.get_json(silent=True) or request.form.to_dict()
     if not data:

@@ -90,6 +90,61 @@
     <!-- Accordion Form -->
     <div class="space-y-4">
 
+      <!-- PROFILE PHOTO UPLOAD -->
+      <div class="bg-surface rounded-2xl border border-stone/60 p-4 sm:p-5 shadow-2xs"
+           x-data="{
+             photoUrl: {{ (guide.profile_image or '') | tojson }},
+             uploading: false,
+             msg: '',
+             err: '',
+             async uploadPhoto(file) {
+               if (!file) return;
+               this.uploading = true;
+               this.msg = '';
+               this.err = '';
+               const fd = new FormData();
+               fd.append('photo', file);
+               const token = document.querySelector('meta[name=csrf-token]')?.content || '{{ csrf_token() }}';
+               try {
+                 const res = await fetch('{{ url_for("business_dashboard.guide_upload_photo", guide_id=guide.id) }}', {
+                   method: 'POST',
+                   headers: { 'X-CSRFToken': token },
+                   body: fd
+                 });
+                 const data = await res.json();
+                 if (!res.ok || !data.success) {
+                   this.err = data.error || 'Upload failed.';
+                 } else {
+                   this.photoUrl = data.image_url;
+                   this.msg = '{{ "प्रोफ़ाइल फ़ोटो अपडेट हो गई!" if lang == "hi" else "Profile photo updated!" }}';
+                 }
+               } catch (_) {
+                 this.err = 'Connection error while uploading photo.';
+               } finally {
+                 this.uploading = false;
+               }
+             }
+           }">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <img :src="photoUrl || '/static/images/logo.png'" alt="{{ guide.name }}"
+                 class="w-16 h-16 rounded-2xl object-cover border-2 border-stone/60 bg-ivory flex-shrink-0">
+            <div>
+              <h3 class="font-bold text-sm text-charcoal">{{ 'प्रोफ़ाइल फ़ोटो बदलें' if lang == 'hi' else 'Guide Profile Photo' }}</h3>
+              <p class="text-[11px] text-charcoal/55">{{ 'यात्रियों को दिखने वाली आपकी मुख्य फ़ोटो' if lang == 'hi' else 'Shown to travelers on guide listings and your profile' }}</p>
+              <p x-show="msg" x-text="msg" class="text-[11px] font-semibold text-emerald-700 mt-1"></p>
+              <p x-show="err" x-text="err" class="text-[11px] font-semibold text-rose-600 mt-1"></p>
+            </div>
+          </div>
+          <label class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-pine hover:bg-charcoal text-ivory text-xs font-bold cursor-pointer transition-colors flex-shrink-0">
+            <span x-show="!uploading">{{ 'फ़ोटो अपलोड करें' if lang == 'hi' else 'Change Photo' }}</span>
+            <span x-show="uploading">Uploading...</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden"
+                   @change="uploadPhoto($event.target.files?.[0]); $event.target.value = ''">
+          </label>
+        </div>
+      </div>
+
       <!-- STEP 1: IDENTITY & REGION -->
       <div class="bg-surface rounded-2xl border border-stone/60 overflow-hidden shadow-2xs">
         <button type="button"

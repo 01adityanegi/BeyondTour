@@ -39,7 +39,9 @@ def validate_password_strength(password):
 
 
 def _post_login_redirect(user, next_page=None):
-    """Route admin and business roles directly to their respective portals."""
+    """Route admin and business roles directly to their respective portals, respecting safe ?next= URLs."""
+    if next_page and _is_safe_redirect_url(next_page):
+        return redirect(next_page)
     if user.role in ('admin', 'tourism_board'):
         return redirect(url_for('admin.index'))
     if user.role == 'guide':
@@ -48,7 +50,7 @@ def _post_login_redirect(user, next_page=None):
         return redirect(url_for('taxis.driver_dashboard'))
     if user.role in ('hotel_owner', 'local_business', 'business'):
         return redirect(url_for('business_dashboard.index'))
-    return redirect(next_page or url_for('main.index'))
+    return redirect(url_for('main.index'))
 
 
 # ---------------------------------------------------------------------------
@@ -70,9 +72,9 @@ def login():
             
             user = User.query.filter_by(email=email).first()
             if user and user.is_active_account and user.check_password(password):
-                # Extend session duration if remember me is checked
-                duration = timedelta(days=30) if remember else timedelta(days=1)
-                login_user(user, remember=remember, duration=duration)
+                # Keep session persistent across serverless requests (30d if remember checked, 14d otherwise)
+                duration = timedelta(days=30) if remember else timedelta(days=14)
+                login_user(user, remember=True, duration=duration)
                 next_page = request.args.get('next')
                 flash(f'Welcome back, {user.name}!', 'success')
                 return _post_login_redirect(user, next_page)
@@ -789,21 +791,7 @@ def upload_profile_photo():
     current_user.avatar_url = saved_url
     _sync_provider_avatar(current_user, saved_url)
     db.session.commit()
-
-    # Keep a compact copy in signed session cookie so avatar persists across Vercel serverless instances
-    if len(saved_url) <= 500:
-        session['user_avatar_url'] = saved_url
-    else:
-        try:
-            _, b64_part = saved_url.split(',', 1)
-            raw_img = base64.b64decode(b64_part)
-            for msize, qual in ((96, 65), (72, 55), (56, 45)):
-                thumb = _encode_crisp_jpeg_data_url(raw_img, max_size=msize, quality=qual)
-                if len(thumb) <= 2500:
-                    session['user_avatar_url'] = thumb
-                    break
-        except Exception:
-            pass
+    session.pop('user_avatar_url', None)
 
     return jsonify({'success': True, 'avatar_url': saved_url})
 

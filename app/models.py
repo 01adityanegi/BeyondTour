@@ -97,7 +97,7 @@ class Destination(BaseModel):
     lat = db.Column(db.Float)
     lng = db.Column(db.Float)
     description = db.Column(db.Text)
-    cover_image_url = db.Column(db.String(500))
+    cover_image_url = db.Column(db.Text)
     gallery_images = db.Column(db.Text)  # JSON array of URLs
     altitude_m = db.Column(db.Integer)
     best_time = db.Column(db.String(200))
@@ -203,7 +203,7 @@ class Hotel(BaseModel):
     price_max = db.Column(db.Integer)
     amenities = db.Column(db.Text)       # JSON array
     images = db.Column(db.Text)          # JSON array
-    cover_image_url = db.Column(db.String(500))
+    cover_image_url = db.Column(db.Text)
     promo_video_url = db.Column(db.Text)
     lat = db.Column(db.Float)
     lng = db.Column(db.Float)
@@ -236,7 +236,7 @@ class Guide(BaseModel):
     region = db.Column(db.String(20))
     district = db.Column(db.String(100))
     districts_served = db.Column(db.String(200))
-    profile_image = db.Column(db.String(500))
+    profile_image = db.Column(db.Text)
     gallery_images = db.Column(db.Text)  # JSON array of URLs
     promo_video_url = db.Column(db.Text)
     availability_dates = db.Column(db.Text)  # JSON array of booked ISO dates
@@ -424,8 +424,8 @@ class TaxiDriver(BaseModel):
     features = db.Column(db.String(200), default='AC, Roof Carrier, Hill Assist')
     phone = db.Column(db.String(30))
     bio = db.Column(db.Text)
-    profile_image = db.Column(db.String(500))
-    vehicle_image = db.Column(db.String(500))
+    profile_image = db.Column(db.Text)
+    vehicle_image = db.Column(db.Text)
     promo_video_url = db.Column(db.Text)
     verified = db.Column(db.Boolean, default=False)
     featured = db.Column(db.Boolean, default=False)
@@ -451,7 +451,7 @@ class LocalBusiness(BaseModel):
     district = db.Column(db.String(100), default='Almora')
     address = db.Column(db.String(300))
     description = db.Column(db.Text)
-    cover_image_url = db.Column(db.String(500))
+    cover_image_url = db.Column(db.Text)
     gallery_images = db.Column(db.Text)  # JSON array of URLs
     promo_video_url = db.Column(db.Text)
     verified = db.Column(db.Boolean, default=False)
