@@ -15,6 +15,9 @@ def create_app(config_class=Config):
     from app.observability import init_sentry
     init_sentry(app)
 
+    from app.security_headers import register_security_headers
+    register_security_headers(app)
+
     from app.feature_flags import is_enabled as feature_enabled
     app.jinja_env.globals['feature_enabled'] = feature_enabled
 
@@ -24,6 +27,9 @@ def create_app(config_class=Config):
     migrate.init_app(app, db)
     csrf.init_app(app)
     limiter.init_app(app)
+
+    from app.rls import register_rls_hooks
+    register_rls_hooks(db)
 
     login_manager.login_view = 'auth.login'
     login_manager.login_message_category = 'info'
@@ -132,11 +138,13 @@ def create_app(config_class=Config):
         flash('Uploaded file is too large. Please use smaller photos or paste a YouTube/video URL.', 'warning')
         return redirect(request.referrer or url_for('community.index'))
 
-    # Create tables (dev convenience)
-    with app.app_context():
-        _ensure_sqlite_columns()
-        db.create_all()
-        _seed_new_tables()
+    # Schema management: use Alembic migrations in production/staging;
+    # only auto-sync when AUTO_SYNC_SCHEMA=1 (e.g. ephemeral test DBs).
+    if app.config.get('AUTO_SYNC_SCHEMA'):
+        with app.app_context():
+            _ensure_sqlite_columns()
+            db.create_all()
+            _seed_new_tables()
 
     @app.before_request
     def _security_and_activity_hook():

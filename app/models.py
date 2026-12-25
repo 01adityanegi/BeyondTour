@@ -1,7 +1,11 @@
 from datetime import datetime
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from flask_login import UserMixin
-from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.security import check_password_hash
 from app.extensions import db, login_manager
+
+_ARGON2_HASHER = PasswordHasher()
 
 
 # ---------------------------------------------------------------------------
@@ -37,6 +41,7 @@ class User(BaseModel, UserMixin):
     last_active_at = db.Column(db.DateTime, default=datetime.utcnow)
     totp_secret = db.Column(db.String(64))
     two_factor_enabled = db.Column(db.Boolean, default=False)
+    two_factor_recovery_codes = db.Column(db.Text)  # JSON list of hashed one-time recovery codes
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     trips = db.relationship('Trip', backref='user', lazy='dynamic')
@@ -45,12 +50,24 @@ class User(BaseModel, UserMixin):
     community_posts = db.relationship('CommunityPost', backref='user', lazy='dynamic')
 
     def set_password(self, password):
-        self.password_hash = generate_password_hash(password)
+        self.password_hash = _ARGON2_HASHER.hash(password)
 
     def check_password(self, password):
         if not self.password_hash or not password:
             return False
-        return check_password_hash(self.password_hash, password)
+        if self.password_hash.startswith('$argon2'):
+            try:
+                valid = _ARGON2_HASHER.verify(self.password_hash, password)
+            except (VerifyMismatchError, InvalidHashError):
+                return False
+            if valid and _ARGON2_HASHER.check_needs_rehash(self.password_hash):
+                self.set_password(password)
+            return valid
+        # Legacy Werkzeug hash fallback: verify and transparently upgrade to Argon2id
+        if check_password_hash(self.password_hash, password):
+            self.set_password(password)
+            return True
+        return False
 
     @property
     def display_avatar(self):

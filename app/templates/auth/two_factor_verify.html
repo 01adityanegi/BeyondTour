@@ -1,0 +1,24 @@
+{% extends "_base.html" %}
+{% block content %}
+<div class="max-w-md mx-auto my-12 bg-white rounded-2xl border border-stone/60 p-8 shadow-sm">
+  <h1 class="font-display text-2xl text-pine mb-2">Two-Factor Verification</h1>
+  <p class="text-sm text-charcoal/70 mb-6">
+    Enter the 6-digit code from your authenticator app, or one of your one-time recovery codes.
+  </p>
+  <form method="POST" action="{{ url_for('auth.two_factor_verify') }}" class="space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div>
+      <label class="block text-xs font-semibold uppercase tracking-wider text-charcoal/70 mb-1">
+        Authenticator or Recovery Code
+      </label>
+      <input type="text" name="code" required autofocus autocomplete="one-time-code"
+             placeholder="123456 or ABCD-1234"
+             class="w-full rounded-xl border border-stone px-4 py-2.5 text-sm focus:outline-none focus:border-terracotta">
+    </div>
+    <button type="submit"
+            class="w-full bg-pine text-white font-semibold py-2.5 rounded-xl hover:bg-pine/90 transition">
+      Verify &amp; Continue
+    </button>
+  </form>
+</div>
+{% endblock %}

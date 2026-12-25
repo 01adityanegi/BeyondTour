@@ -5,6 +5,7 @@ from app.models import Hotel, Review
 from app.district_cards import get_hotel_location_cards, get_district_search_terms
 from app.services.weather import get_weather
 from app.services.price_bands import check_price
+from app.sql_safety import allowlisted_sort
 
 
 @bp.route('/')
@@ -55,14 +56,13 @@ def index():
         elif budget == '2000-3000':
             query = query.filter(Hotel.price_min >= 2000, Hotel.price_min <= 3000)
 
-    if sort == 'price_desc':
-        query = query.order_by(Hotel.price_min.desc())
-    elif sort == 'rating':
-        query = query.order_by(Hotel.rating.desc(), Hotel.price_min.asc())
-    elif sort == 'featured':
-        query = query.order_by(Hotel.featured.desc(), Hotel.price_min.asc())
-    else:  # 'price_asc' default
-        query = query.order_by(Hotel.price_min.asc(), Hotel.rating.desc())
+    sort_map = {
+        'price_desc': (Hotel.price_min.desc(),),
+        'rating': (Hotel.rating.desc(), Hotel.price_min.asc()),
+        'featured': (Hotel.featured.desc(), Hotel.price_min.asc()),
+        'price_asc': (Hotel.price_min.asc(), Hotel.rating.desc()),
+    }
+    query = query.order_by(*allowlisted_sort(sort, sort_map, 'price_asc'))
 
     hotels = query.all()
 

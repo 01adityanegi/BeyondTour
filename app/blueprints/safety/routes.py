@@ -115,14 +115,13 @@ def trigger_sos():
     lng = data.get('lng')
     district = data.get('district', 'Unknown')
 
-    # Simple rate-limit: max 3 SOS in last 60 min per user
+    # Never block a genuine emergency alert; throttle outbound SMS fan-out after 3/hr
     one_hour_ago = datetime.utcnow() - timedelta(hours=1)
     recent_count = SosAlert.query.filter(
         SosAlert.user_id == current_user.id,
         SosAlert.timestamp >= one_hour_ago
     ).count()
-    if recent_count >= 3:
-        return jsonify({'ok': False, 'error': 'Too many SOS requests. Please call 112 directly.'}), 429
+    sms_throttled = recent_count >= 3
 
     # Create alert
     alert = SosAlert(
@@ -163,7 +162,8 @@ def trigger_sos():
         'alert_id': alert.id,
         'message': 'SOS logged. Please call 112 immediately.',
         'helpline': '112',
-        'contacts_notified': len(contacts),
+        'contacts_notified': 0 if sms_throttled else len(contacts),
+        'sms_throttled': sms_throttled,
     })
 
 

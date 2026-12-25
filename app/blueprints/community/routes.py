@@ -12,7 +12,7 @@ from werkzeug.utils import secure_filename
 from flask import render_template, request, redirect, url_for, flash, jsonify, current_app, abort
 from flask_login import login_required, current_user
 from app.blueprints.community import bp
-from app.extensions import db
+from app.extensions import db, limiter
 from app.models import CommunityPost, User, Comment, PostLike
 
 IG_REGEX = re.compile(r'(?:https?:\/\/)?(?:www\.)?instagram\.com\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)', re.IGNORECASE)
@@ -311,6 +311,7 @@ def blog_detail(post_id):
 
 @bp.route('/upload-media', methods=['POST'])
 @login_required
+@limiter.limit("20 per minute")
 def upload_media():
     if not current_user.email_verified:
         current_user.email_verified = True
@@ -353,6 +354,7 @@ def upload_media():
 
 @bp.route('/post', methods=['POST'])
 @login_required
+@limiter.limit("20 per minute")
 def create_post():
     raw_district = request.form.get('district_tag', '').strip() or request.form.get('destination_tag', 'Almora')
     canonical_map = {

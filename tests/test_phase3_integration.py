@@ -319,8 +319,10 @@ def test_sos_trigger_and_rate_limit(app, client):
         assert resp.status_code == 200
         assert resp.get_json()['ok'] is True
 
-    # 4th SOS within 1 hour must be rate-limited (429)
-    limited_resp = client.post('/safety/sos', json={'lat': 30.0668, 'lng': 79.0193, 'district': 'Uttarkashi'})
-    assert limited_resp.status_code == 429
-    assert SosAlert.query.filter_by(user_id=traveler.id).count() == 3
-    assert AuditLog.query.filter_by(user_id=traveler.id, action='sos_trigger').count() == 3
+    # 4th SOS within 1 hour must NEVER be blocked (emergency alert still logged, SMS fan-out throttled)
+    fourth_resp = client.post('/safety/sos', json={'lat': 30.0668, 'lng': 79.0193, 'district': 'Uttarkashi'})
+    assert fourth_resp.status_code == 200
+    assert fourth_resp.get_json()['ok'] is True
+    assert fourth_resp.get_json()['sms_throttled'] is True
+    assert SosAlert.query.filter_by(user_id=traveler.id).count() == 4
+    assert AuditLog.query.filter_by(user_id=traveler.id, action='sos_trigger').count() == 4

@@ -2,12 +2,13 @@ import json
 from flask import render_template, request, jsonify, redirect, url_for, flash, current_app
 from flask_login import login_required, current_user
 from app.blueprints.trip_planner import bp
-from app.extensions import db
+from app.extensions import db, limiter
 from app.models import Trip, Destination
 from app.blueprints.trip_planner.generator import parse_natural_trip_query, generate_itinerary
 
 
 @bp.route('/', methods=['GET', 'POST'])
+@limiter.limit("15 per minute", methods=["POST"])
 def index():
     # Natural language query from search bar or URL parameter
     q = request.args.get('q', '').strip()
@@ -282,7 +283,7 @@ def smart_route():
         if k not in known_places:
             known_places[k] = v
 
-    google_maps_api_key = current_app.config.get('GOOGLE_MAPS_API_KEY', '')
+    google_maps_api_key = current_app.config.get('GOOGLE_MAPS_BROWSER_KEY', '')
 
     return render_template(
         'trip_planner/smart_route.html',

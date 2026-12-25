@@ -9,11 +9,52 @@ from urllib.parse import urlencode, urljoin, urlparse
 import requests
 from flask import render_template, redirect, url_for, flash, request, session, jsonify, current_app
 from flask_login import login_user, logout_user, login_required, current_user
-from werkzeug.security import generate_password_hash
 from app.blueprints.auth import bp
+
+
+def _rotate_and_login(user, remember: bool = True, duration: timedelta | None = None):
+    """Rotate Flask session before authenticating to prevent session fixation."""
+    session.clear()
+    session.permanent = True
+    session.modified = True
+    if duration is not None:
+        login_user(user, remember=remember, duration=duration)
+    else:
+        login_user(user, remember=remember)
+
+
+def _complete_login(user, remember: bool = True, duration: timedelta | None = None, next_page: str | None = None, flash_message: str | None = None):
+    """Enforce 2FA challenge/enrollment (including after Google OAuth) before finalizing login."""
+    if requires_two_factor(user):
+        session.clear()
+        session['pending_2fa_user_id'] = user.id
+        session['pending_2fa_remember'] = bool(remember)
+        if duration is not None:
+            session['pending_2fa_duration_days'] = duration.days
+        if next_page:
+            session['pending_2fa_next'] = next_page
+        session.modified = True
+        if not user.totp_secret:
+            flash('Two-factor authentication setup is required for your account.', 'info')
+            return redirect(url_for('auth.two_factor_setup'))
+        return redirect(url_for('auth.two_factor_verify'))
+
+    _rotate_and_login(user, remember=remember, duration=duration)
+    if flash_message:
+        flash(flash_message, 'success')
+    return _post_login_redirect(user, next_page)
 from app.extensions import db, limiter
 from app.models import User, Guide, TaxiDriver, Hotel, LocalBusiness, VerificationDocument
 from app.doc_security import save_private_document
+from app.two_factor import (
+    MANDATORY_2FA_ROLES,
+    consume_recovery_code,
+    generate_recovery_codes,
+    generate_totp_secret,
+    get_totp_uri,
+    requires_two_factor,
+    verify_totp_code,
+)
 
 # Firebase Admin SDK stub / integration
 try:
@@ -76,12 +117,19 @@ def login():
             elif user and not user.password_hash and user.auth_provider == 'google':
                 flash('This account was created with Google. Please click the Google button above to sign in.', 'info')
             elif user and user.is_active_account and user.check_password(password):
+                # Persist transparent Argon2id rehash if check_password upgraded a legacy hash
+                if db.session.is_modified(user):
+                    db.session.commit()
                 # Keep session persistent across serverless requests (30d if remember checked, 14d otherwise)
                 duration = timedelta(days=30) if remember else timedelta(days=14)
-                login_user(user, remember=True, duration=duration)
                 next_page = request.form.get('next') or request.args.get('next')
-                flash(f'Welcome back, {user.name}!', 'success')
-                return _post_login_redirect(user, next_page)
+                return _complete_login(
+                    user,
+                    remember=True,
+                    duration=duration,
+                    next_page=next_page,
+                    flash_message=f'Welcome back, {user.name}!',
+                )
             else:
                 flash('Invalid email or password.', 'danger')
 
@@ -105,9 +153,7 @@ def login():
                     )
                     db.session.add(user)
                     db.session.commit()
-                login_user(user, remember=True)
-                session.pop('otp_code', None)
-                session.pop('otp_phone', None)
+                _rotate_and_login(user, remember=True)
                 flash(f'Signed in via mobile OTP. Welcome, {user.name}!', 'success')
                 return redirect(url_for('main.index'))
             else:
@@ -385,7 +431,7 @@ def _handle_signup(role_slug='traveler'):
 
         db.session.commit()
 
-        login_user(user)
+        _rotate_and_login(user)
         flash(f'Account created as {role_cfg["label"]}! Welcome to Beyond Tour, {name}.', 'success')
         return _post_login_redirect(user)
 
@@ -595,11 +641,13 @@ def google_callback():
         db.session.add(user)
         db.session.commit()
 
-    session.pop('user_avatar_url', None)
-    login_user(user, remember=True)
     next_page = session.pop('google_oauth_next', None)
-    flash(f'Signed in with Google as {user.name}!', 'success')
-    return _post_login_redirect(user, next_page)
+    return _complete_login(
+        user,
+        remember=True,
+        next_page=next_page,
+        flash_message=f'Signed in with Google as {user.name}!',
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -628,6 +676,7 @@ def send_otp():
 # Forgot Password Flow
 # ---------------------------------------------------------------------------
 @bp.route('/forgot-password', methods=['GET', 'POST'])
+@limiter.limit("5 per minute")
 def forgot_password():
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
@@ -966,6 +1015,121 @@ def my_content():
         my_events=my_events,
         title='My Posts, Blogs & Insights — Beyond Tour'
     )
+
+
+@bp.route('/2fa/setup', methods=['GET', 'POST'])
+@limiter.limit("15 per minute")
+def two_factor_setup():
+    pending_uid = session.get('pending_2fa_user_id')
+    if current_user.is_authenticated:
+        target_user = current_user
+    elif pending_uid:
+        target_user = db.session.get(User, int(pending_uid))
+    else:
+        return redirect(url_for('auth.login'))
+
+    if not target_user or not target_user.is_active_account:
+        session.clear()
+        return redirect(url_for('auth.login'))
+
+    secret = session.get('pending_totp_secret')
+    if not secret:
+        secret = generate_totp_secret()
+        session['pending_totp_secret'] = secret
+
+    if request.method == 'POST':
+        code = request.form.get('code', '')
+        if not verify_totp_code(secret, code):
+            flash('Invalid authenticator code. Please try again.', 'danger')
+        else:
+            plaintext_codes, hashed_json = generate_recovery_codes()
+            target_user.totp_secret = secret
+            target_user.two_factor_enabled = True
+            target_user.two_factor_recovery_codes = hashed_json
+            db.session.commit()
+            session.pop('pending_totp_secret', None)
+
+            if not current_user.is_authenticated:
+                remember = bool(session.get('pending_2fa_remember', True))
+                days = session.get('pending_2fa_duration_days')
+                duration = timedelta(days=int(days)) if days else None
+                next_page = session.get('pending_2fa_next')
+                _rotate_and_login(target_user, remember=remember, duration=duration)
+                finish_url = next_page or _post_login_redirect(target_user).location
+            else:
+                finish_url = url_for('auth.profile')
+
+            return render_template(
+                'auth/two_factor_setup.html',
+                secret=secret,
+                totp_uri=get_totp_uri(target_user.email, secret),
+                recovery_codes=plaintext_codes,
+                finish_url=finish_url,
+                title='Two-Factor Recovery Codes — Beyond Tour',
+            )
+
+    return render_template(
+        'auth/two_factor_setup.html',
+        secret=secret,
+        totp_uri=get_totp_uri(target_user.email, secret),
+        recovery_codes=None,
+        finish_url=None,
+        title='Set Up Two-Factor Authentication — Beyond Tour',
+    )
+
+
+@bp.route('/2fa/verify', methods=['GET', 'POST'])
+@limiter.limit("15 per minute")
+def two_factor_verify():
+    pending_uid = session.get('pending_2fa_user_id')
+    if not pending_uid:
+        return redirect(url_for('auth.login'))
+
+    target_user = db.session.get(User, int(pending_uid))
+    if not target_user or not target_user.is_active_account:
+        session.clear()
+        return redirect(url_for('auth.login'))
+
+    if request.method == 'POST':
+        code = (request.form.get('code') or '').strip()
+        valid = verify_totp_code(target_user.totp_secret, code)
+        used_recovery = False
+        if not valid:
+            used_recovery = consume_recovery_code(target_user, code)
+            valid = used_recovery
+            if used_recovery:
+                db.session.commit()
+
+        if not valid:
+            flash('Invalid 2FA or recovery code.', 'danger')
+            return render_template('auth/two_factor_verify.html', title='Two-Factor Verification — Beyond Tour'), 401
+
+        remember = bool(session.get('pending_2fa_remember', True))
+        days = session.get('pending_2fa_duration_days')
+        duration = timedelta(days=int(days)) if days else None
+        next_page = session.get('pending_2fa_next')
+        _rotate_and_login(target_user, remember=remember, duration=duration)
+        if used_recovery:
+            flash('Signed in with a one-time recovery code. Please generate new codes if running low.', 'warning')
+        else:
+            flash(f'Welcome back, {target_user.name}!', 'success')
+        return _post_login_redirect(target_user, next_page)
+
+    return render_template('auth/two_factor_verify.html', title='Two-Factor Verification — Beyond Tour')
+
+
+@bp.route('/2fa/disable', methods=['POST'])
+@login_required
+def two_factor_disable():
+    if (current_user.role or '').strip().lower() in MANDATORY_2FA_ROLES:
+        flash('Two-factor authentication is mandatory for admin and tourism board accounts.', 'danger')
+        return redirect(url_for('auth.profile')), 403
+    current_user.two_factor_enabled = False
+    current_user.totp_secret = None
+    current_user.two_factor_recovery_codes = None
+    db.session.commit()
+    flash('Two-factor authentication has been disabled.', 'info')
+    return redirect(url_for('auth.profile'))
 
 
 # ---------------------------------------------------------------------------

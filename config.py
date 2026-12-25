@@ -36,20 +36,29 @@ class Config:
         if _DB_URI.startswith('sqlite:')
         else {'pool_pre_ping': True, 'pool_recycle': 300}
     )
+    AUTO_SYNC_SCHEMA = os.environ.get(
+        'AUTO_SYNC_SCHEMA',
+        '0' if _DB_URI.startswith('postgresql:') else '0',
+    ) == '1'
     WTF_CSRF_ENABLED = True
 
     # Security & Session Hardening
+    _HTTPS_ONLY = bool(os.environ.get('VERCEL') or os.environ.get('FORCE_HTTPS', '0') == '1')
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
+    SESSION_COOKIE_SECURE = _HTTPS_ONLY
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = 'Lax'
-    REMEMBER_COOKIE_DURATION = timedelta(days=30)
-    PERMANENT_SESSION_LIFETIME = timedelta(days=14)
+    REMEMBER_COOKIE_SECURE = _HTTPS_ONLY
+    REMEMBER_COOKIE_DURATION = timedelta(days=14)
+    PERMANENT_SESSION_LIFETIME = timedelta(days=7)
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024  # 25 MB max upload size
 
 
     GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
     GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
+    GOOGLE_MAPS_BROWSER_KEY = os.environ.get('GOOGLE_MAPS_BROWSER_KEY', '')
+    GOOGLE_MAPS_SERVER_KEY = os.environ.get('GOOGLE_MAPS_SERVER_KEY', '') or GOOGLE_MAPS_API_KEY
     GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
     GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '')
     GOOGLE_REDIRECT_URI = os.environ.get('GOOGLE_REDIRECT_URI', '')

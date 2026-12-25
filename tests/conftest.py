@@ -10,6 +10,7 @@ from config import Config
 
 class TestConfig(Config):
     TESTING = True
+    AUTO_SYNC_SCHEMA = True
     WTF_CSRF_ENABLED = False
     SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
     SQLALCHEMY_ENGINE_OPTIONS: ClassVar[dict] = {}

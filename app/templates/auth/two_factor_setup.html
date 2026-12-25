@@ -1,0 +1,45 @@
+{% extends "_base.html" %}
+{% block content %}
+<div class="max-w-lg mx-auto my-12 bg-white rounded-2xl border border-stone/60 p-8 shadow-sm">
+  <h1 class="font-display text-2xl text-pine mb-2">Set Up Two-Factor Authentication</h1>
+  <p class="text-sm text-charcoal/70 mb-4">
+    Add this secret key to Google Authenticator, Authy, or 1Password, then enter the 6-digit code to activate 2FA.
+  </p>
+
+  <div class="bg-ivory border border-stone/60 rounded-xl p-4 mb-6 text-xs space-y-2">
+    <div><span class="font-semibold text-charcoal/70">Manual Secret:</span> <code class="font-mono text-pine select-all">{{ secret }}</code></div>
+    <div class="break-all"><span class="font-semibold text-charcoal/70">OTPAuth URI:</span> <code class="font-mono text-charcoal/80">{{ totp_uri }}</code></div>
+  </div>
+
+  {% if recovery_codes %}
+  <div class="bg-amber-50 border border-amber-300 rounded-xl p-4 mb-6">
+    <h2 class="text-sm font-bold text-amber-900 mb-1">Save Your One-Time Recovery Codes</h2>
+    <p class="text-xs text-amber-800 mb-3">Each code can be used once if you lose your authenticator device. They will not be shown again.</p>
+    <div class="grid grid-cols-2 gap-2 font-mono text-xs text-amber-950">
+      {% for c in recovery_codes %}
+      <div class="bg-white/80 px-2.5 py-1 rounded border border-amber-200">{{ c }}</div>
+      {% endfor %}
+    </div>
+    {% if finish_url %}
+    <a href="{{ finish_url }}" class="mt-4 inline-block w-full text-center bg-pine text-white font-semibold py-2.5 rounded-xl">
+      I Have Saved My Codes — Continue
+    </a>
+    {% endif %}
+  </div>
+  {% else %}
+  <form method="POST" action="{{ url_for('auth.two_factor_setup') }}" class="space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div>
+      <label class="block text-xs font-semibold uppercase tracking-wider text-charcoal/70 mb-1">6-Digit Code</label>
+      <input type="text" name="code" required autofocus autocomplete="one-time-code"
+             placeholder="123456"
+             class="w-full rounded-xl border border-stone px-4 py-2.5 text-sm focus:outline-none focus:border-terracotta">
+    </div>
+    <button type="submit"
+            class="w-full bg-pine text-white font-semibold py-2.5 rounded-xl hover:bg-pine/90 transition">
+      Enable 2FA &amp; Generate Recovery Codes
+    </button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

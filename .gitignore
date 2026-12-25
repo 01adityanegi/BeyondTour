@@ -10,5 +10,6 @@ __pycache__/
 venv/
 instance/
 
-# OS
+# OS & Backups
 .DS_Store
+*.bak
