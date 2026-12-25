@@ -27,7 +27,7 @@ jobs:
           ./scripts/backup_and_encrypt.sh ./backups
 
       - name: Upload encrypted backup artifact (30-day retention)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: beyondtour-encrypted-backup-${{ github.run_number }}
           path: backups/*.tar.gz.enc
