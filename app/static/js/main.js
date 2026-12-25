@@ -40,7 +40,8 @@ if (document.readyState === 'loading') {
   initReveals(document);
 }
 
-// HTMX Lifecycle & CSRF Configuration
+// HTMX Lifecycle, Request Cancellation & CSRF Configuration
+const _inflightHtmxTargets = new Map();
 if (window.htmx) {
   htmx.onLoad((target) => {
     initLucide();
@@ -52,7 +53,47 @@ if (window.htmx) {
       event.detail.headers['X-CSRFToken'] = token;
     }
   });
+  // Cancel outdated in-flight HTMX requests targeting the same container
+  document.addEventListener('htmx:beforeRequest', (event) => {
+    const target = event.detail.target;
+    const xhr = event.detail.xhr;
+    if (!target || !xhr) return;
+    const prev = _inflightHtmxTargets.get(target);
+    if (prev && prev.readyState !== 4) {
+      prev.abort();
+    }
+    _inflightHtmxTargets.set(target, xhr);
+  });
 }
+
+// Optimistic UI helper with automatic rollback on failure (likes, comments, wishlist ONLY — never bookings/payments/SOS)
+async function btOptimisticAction({ url, method = 'POST', body = null, applyOptimistic, rollback }) {
+  let snapshot = null;
+  try {
+    snapshot = typeof applyOptimistic === 'function' ? applyOptimistic() : null;
+    const headers = {
+      'X-CSRFToken': document.querySelector('meta[name=csrf-token]')?.content || ''
+    };
+    if (body && !(body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+    }
+    const resp = await fetch(url, {
+      method,
+      headers,
+      body: body && !(body instanceof FormData) ? JSON.stringify(body) : body
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    return await resp.json().catch(() => ({ ok: true }));
+  } catch (err) {
+    if (typeof rollback === 'function') {
+      rollback(snapshot, err);
+    }
+    return null;
+  }
+}
+window.btOptimisticAction = btOptimisticAction;
 
 // Service Worker Registration for Offline & 2G Resilient Himalayan Travel
 if ('serviceWorker' in navigator) {

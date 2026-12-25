@@ -1,6 +1,24 @@
-// BeyondTour Himalayan Offline & 2G Resilient Service Worker v4
-const CACHE_NAME = 'beyondtour-v4';
+// BeyondTour Himalayan Offline & 2G Resilient Service Worker v5
+const CACHE_NAME = 'beyondtour-v5';
 const OFFLINE_URL = '/offline';
+
+const PRIVATE_PATH_PREFIXES = [
+  '/admin',
+  '/auth',
+  '/dashboard',
+  '/my-trips',
+  '/wishlist',
+  '/guides/inbox',
+  '/taxis/inbox',
+  '/taxis/dashboard',
+  '/safety/contacts',
+  '/safety/sos',
+  '/jobs',
+];
+
+function isPrivatePath(pathname) {
+  return PRIVATE_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
 
 const PRECACHE_ASSETS = [
   '/',
@@ -55,7 +73,7 @@ const PRECACHE_ASSETS = [
   '/static/images/destinations/valley_of_flowers.jpg',
   '/static/images/destinations/tehri_lake.jpg',
   '/static/images/destinations/abbott_mount.jpg',
-  'https://cdn.tailwindcss.com',
+  '/static/css/tailwind.min.css',
   'https://unpkg.com/lucide@latest',
   'https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js',
   'https://unpkg.com/htmx.org@1.9.10',
@@ -102,12 +120,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Never cache private/authenticated routes in Service Worker
+  if (isPrivatePath(url.pathname)) {
+    event.respondWith(
+      fetch(req).catch(() => caches.match(OFFLINE_URL))
+    );
+    return;
+  }
+
   // HTML navigation requests -> Network first, fallback to cache, then offline fallback page
   if (req.mode === 'navigate' || req.headers.get('accept')?.includes('text/html')) {
     event.respondWith(
       fetch(req)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          const cc = (networkResponse.headers.get('Cache-Control') || '').toLowerCase();
+          if (networkResponse && networkResponse.status === 200 && !cc.includes('no-store') && !cc.includes('private')) {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(req, responseClone);

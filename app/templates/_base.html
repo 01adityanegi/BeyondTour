@@ -30,9 +30,8 @@
   <!-- Google Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,600&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS & Configuration -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="{{ url_for('static', filename='js/tailwind-config.js') }}"></script>
+  <!-- Compiled Minified Tailwind CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.min.css') }}">
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -49,6 +48,11 @@
 </head>
 
 <body class="bg-ivory text-charcoal antialiased flex flex-col min-h-screen overflow-x-hidden">
+  <!-- Skip to Main Content (Keyboard Accessibility) -->
+  <a href="#main-content"
+     class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-pine focus:text-ivory focus:font-semibold focus:shadow-lg">
+    Skip to main content
+  </a>
   <!-- Offline Mode Notification Banner -->
   <div id="offline-status-banner"
        class="fixed top-0 inset-x-0 z-[100] bg-amber-600 text-white text-xs font-semibold py-2 px-4 text-center transform -translate-y-full transition-transform duration-300 shadow-md flex items-center justify-center gap-2"
@@ -101,7 +105,7 @@
   {% include '_navbar.html' %}
 
   <!-- Main Content -->
-  <main class="flex-grow">
+  <main id="main-content" class="flex-grow bt-page-enter" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
 

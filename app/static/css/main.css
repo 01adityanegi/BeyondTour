@@ -186,5 +186,45 @@ html, body {
 }
 
 .leaflet-container a.leaflet-popup-close-button:hover {
-  color: #c1622d;
+  color: #C85A32;
+}
+
+/* Accessibility: Visible keyboard focus ring */
+:focus-visible {
+  outline: 2px solid #C85A32;
+  outline-offset: 2px;
+}
+
+/* Light page transition */
+.bt-page-enter {
+  animation: btPageEnter 0.22s ease-out both;
+}
+
+@keyframes btPageEnter {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Reusable HTMX / loading skeleton with shimmer */
+.bt-skeleton {
+  background: linear-gradient(90deg, #EDE7DC 25%, #F7F3EC 50%, #EDE7DC 75%);
+  background-size: 200% 100%;
+  animation: btShimmer 1.4s infinite linear;
+}
+
+@keyframes btShimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

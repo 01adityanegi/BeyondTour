@@ -16,22 +16,30 @@
     <div class="absolute inset-0 transition-opacity duration-1500"
          :class="slide === 0 ? 'opacity-100' : 'opacity-0'">
       <img src="{{ url_for('static', filename='images/coverpic/kumaon.png') }}"
-           alt="Kumaon Mountain Heritage" class="w-full h-full object-cover" />
+           alt="Kumaon Mountain Heritage"
+           fetchpriority="high" decoding="sync"
+           class="w-full h-full object-cover" />
     </div>
     <div class="absolute inset-0 transition-opacity duration-1500"
          :class="slide === 1 ? 'opacity-100' : 'opacity-0'">
       <img src="{{ url_for('static', filename='images/coverpic/gharwal.png') }}"
-           alt="Garhwal Spiritual Mountains" class="w-full h-full object-cover" />
+           alt="Garhwal Spiritual Mountains"
+           loading="lazy" decoding="async"
+           class="w-full h-full object-cover" />
     </div>
     <div class="absolute inset-0 transition-opacity duration-1500"
          :class="slide === 2 ? 'opacity-100' : 'opacity-0'">
       <img src="{{ url_for('static', filename='images/Nanital/lakenanital.png') }}"
-           alt="Nainital Lake Kumaon" class="w-full h-full object-cover" />
+           alt="Nainital Lake Kumaon"
+           loading="lazy" decoding="async"
+           class="w-full h-full object-cover" />
     </div>
     <div class="absolute inset-0 transition-opacity duration-1500"
          :class="slide === 3 ? 'opacity-100' : 'opacity-0'">
       <img src="{{ url_for('static', filename='images/Almora/jagwasher.png') }}"
-           alt="Sacred Jageshwar Temple Pine Forest" class="w-full h-full object-cover" />
+           alt="Sacred Jageshwar Temple Pine Forest"
+           loading="lazy" decoding="async"
+           class="w-full h-full object-cover" />
     </div>
     <!-- Gradient overlay for optimal readability -->
     <div class="absolute inset-0 bg-gradient-to-r from-pine/90 via-pine/65 to-black/45"></div>

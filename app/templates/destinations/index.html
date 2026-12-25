@@ -49,13 +49,21 @@
       </div>
     </div>
 
-    <!-- Filters (HTMX-powered) -->
+    <!-- Filters (HTMX-powered, 300ms debounced search + skeleton indicator) -->
+    {% from 'macros/_skeleton.html' import skeleton_grid %}
     <div class="bg-surface rounded-card shadow-card p-5 mb-10 border border-stone/50"
          hx-get="{{ url_for('destinations.index') }}"
          hx-target="#destinations-grid"
-         hx-trigger="change from:.filter-select"
+         hx-indicator="#htmx-skeleton-loader"
+         hx-trigger="keyup changed delay:300ms from:#dest-search-input, change from:.filter-select"
          hx-include=".filter-select">
       <div class="flex flex-wrap gap-4 items-center">
+        <div class="flex-1 min-w-[200px]">
+          <label for="dest-search-input" class="text-xs font-semibold text-charcoal/60 uppercase tracking-wide mb-1 block">Search</label>
+          <input id="dest-search-input" name="q" type="search" value="{{ request.args.get('q', '') }}"
+                 placeholder="Search temples, treks, lakes..."
+                 class="filter-select bt-input bg-ivory">
+        </div>
         <div>
           <label class="text-xs font-semibold text-charcoal/60 uppercase tracking-wide mb-1 block">Region</label>
           <select name="region" class="filter-select bg-ivory border border-stone rounded-xl px-4 py-2.5 text-sm font-medium text-charcoal focus:outline-none focus:border-terracotta">
@@ -79,6 +87,7 @@
           {{ destinations | length }} destinations found
         </div>
       </div>
+      {{ skeleton_grid(6) }}
     </div>
 
     <!-- Destinations Grid (HTMX target) -->

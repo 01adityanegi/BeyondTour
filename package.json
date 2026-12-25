@@ -1,0 +1,12 @@
+{
+  "name": "beyondtour-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -i app/static/css/tailwind.input.css -o app/static/css/tailwind.min.css --minify",
+    "watch:css": "tailwindcss -i app/static/css/tailwind.input.css -o app/static/css/tailwind.min.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}
