@@ -41,4 +41,5 @@ def test_culture_art_page_renders_visible_content(client):
     assert 'Traditional Arts & Master Artisans' in html
     assert 'x-data="artHub()"' in html
     assert 'x-data="artHub()"\n     x-cloak' not in html
+    assert 'src="/static/images/Arts/' in html
 

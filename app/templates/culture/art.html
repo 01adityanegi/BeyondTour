@@ -111,7 +111,8 @@
           <!-- 1. PICTURE IN FIRST: Interactive Photo Showcase with Controlled Screen Height -->
           <div class="relative h-44 sm:h-48 md:h-52 w-full overflow-hidden bg-charcoal cursor-pointer"
                @click="openModal('{{ art.id }}', cardImg)">
-            <img :src="cardImg"
+            <img src="{{ art.cover_image }}"
+                 :src="cardImg"
                  alt="{{ art.title }}"
                  class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/25"></div>
