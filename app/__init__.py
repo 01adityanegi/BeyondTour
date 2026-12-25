@@ -9,6 +9,15 @@ def create_app(config_class=Config):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
     app.config.from_object(config_class)
 
+    from app.logging_utils import configure_logging
+    configure_logging(app)
+
+    from app.observability import init_sentry
+    init_sentry(app)
+
+    from app.feature_flags import is_enabled as feature_enabled
+    app.jinja_env.globals['feature_enabled'] = feature_enabled
+
     # Initialize extensions
     db.init_app(app)
     login_manager.init_app(app)
@@ -136,9 +145,9 @@ def create_app(config_class=Config):
         from flask_login import current_user, logout_user
         from app.models import SiteContent
 
-        # 1. Maintenance mode check (admins & auth/static always allowed)
+        # 1. Maintenance mode check (admins & auth/static/health always allowed)
         path = request.path or '/'
-        if not (path.startswith('/admin') or path.startswith('/auth') or path.startswith('/static')):
+        if not (path.startswith('/admin') or path.startswith('/auth') or path.startswith('/static') or path.startswith('/health/')):
             try:
                 mm = SiteContent.query.filter_by(key='maintenance_mode').first()
                 if mm and mm.value.strip().lower() == 'on':

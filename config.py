@@ -59,6 +59,18 @@ class Config:
     OPENWEATHERMAP_API_KEY = os.environ.get('OPENWEATHERMAP_API_KEY', '')
     WEATHER_CACHE_TTL_MINUTES = int(os.environ.get('WEATHER_CACHE_TTL_MINUTES', 60))
 
+    REDIS_URL = os.environ.get('REDIS_URL', '').strip()
+    RATELIMIT_STORAGE_URI = os.environ.get('RATELIMIT_STORAGE_URI', '').strip() or REDIS_URL or 'memory://'
+    HEALTH_REQUIRE_REDIS = os.environ.get('HEALTH_REQUIRE_REDIS', '0') == '1'
+    LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO').upper()
+    LOG_JSON = os.environ.get('LOG_JSON', '1') == '1'
+    SENTRY_DSN = os.environ.get('SENTRY_DSN', '').strip()
+    SENTRY_ENVIRONMENT = os.environ.get(
+        'SENTRY_ENVIRONMENT',
+        'production' if os.environ.get('VERCEL') else 'development',
+    )
+    SENTRY_TRACES_SAMPLE_RATE = float(os.environ.get('SENTRY_TRACES_SAMPLE_RATE', 0.0))
+
     SOS_SMS_GATEWAY_KEY = os.environ.get('SOS_SMS_GATEWAY_KEY', '')
     FCM_SERVER_KEY = os.environ.get('FCM_SERVER_KEY', '')
     LOCATION_SHARE_TTL_HOURS = int(os.environ.get('LOCATION_SHARE_TTL_HOURS', 4))

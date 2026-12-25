@@ -654,6 +654,31 @@ def site_content_update():
     return redirect(url_for('admin.site_content'))
 
 
+@bp.route('/feature-flags', methods=['GET'])
+def feature_flags_list():
+    from app.feature_flags import get_all_flags
+    return jsonify({'flags': get_all_flags()}), 200
+
+
+@bp.route('/feature-flags/<flag_name>/toggle', methods=['POST'])
+@limiter.limit("30 per minute")
+def feature_flag_toggle(flag_name):
+    from app.feature_flags import DEFAULT_FLAGS, is_enabled, set_flag
+    if flag_name not in DEFAULT_FLAGS:
+        return jsonify({'error': 'Unknown feature flag'}), 404
+    data = request.get_json(silent=True) or {}
+    if 'enabled' in data:
+        new_state = bool(data['enabled'])
+    else:
+        new_state = not is_enabled(flag_name)
+    set_flag(flag_name, new_state)
+    log_audit('update', 'feature_flag', None, f"Set feature flag '{flag_name}' to {'on' if new_state else 'off'}")
+    if request.is_json:
+        return jsonify({'flag': flag_name, 'enabled': new_state}), 200
+    flash(f"Feature flag '{flag_name}' is now {'enabled' if new_state else 'disabled'}.", 'success')
+    return redirect(url_for('admin.site_content'))
+
+
 # ---------------------------------------------------------------------------
 # Audit Log History
 # ---------------------------------------------------------------------------
