@@ -234,6 +234,7 @@ def _ensure_sqlite_columns():
                 ('last_active_at', 'DATETIME'),
                 ('totp_secret', 'VARCHAR(64)'),
                 ('two_factor_enabled', 'BOOLEAN DEFAULT 0'),
+                ('two_factor_recovery_codes', 'TEXT'),
             ],
             'hotels': [
                 ('rejection_reason', 'TEXT'),
