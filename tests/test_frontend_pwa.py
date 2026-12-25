@@ -32,3 +32,13 @@ def test_pwa_service_worker_excludes_private_routes_and_keeps_emergency(client):
 
     em_resp = client.get('/safety/emergency-info')
     assert em_resp.status_code == 200
+
+
+def test_culture_art_page_renders_visible_content(client):
+    resp = client.get('/culture/art')
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert 'Traditional Arts & Master Artisans' in html
+    assert 'x-data="artHub()"' in html
+    assert 'x-data="artHub()"\n     x-cloak' not in html
+

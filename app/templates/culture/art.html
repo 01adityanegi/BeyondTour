@@ -9,8 +9,7 @@
 </script>
 
 <div class="pt-6 sm:pt-10 pb-24 bg-ivory min-h-screen"
-     x-data="artHub()"
-     x-cloak>
+     x-data="artHub()">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
     <!-- Breadcrumb -->
@@ -253,7 +252,7 @@
   <!-- ============================================================== -->
   <!-- MASTER ARTISAN MODAL: "THE OTHER INFORMATION IN BEST FORMAT" -->
   <!-- ============================================================== -->
-  <div x-show="selectedArt"
+  <div x-show="selectedArt" x-cloak
        class="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
        x-transition:enter="transition ease-out duration-300"
        x-transition:enter-start="opacity-0"
