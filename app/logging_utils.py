@@ -81,6 +81,11 @@ class RedactingJsonFormatter(logging.Formatter):
             payload['route'] = request.url_rule.rule if request.url_rule else request.path
             payload['path'] = request.path
 
+        from app.tracing import get_current_trace_ids
+        trace_ids = get_current_trace_ids()
+        if trace_ids:
+            payload.update(trace_ids)
+
         for field in ('request_id', 'method', 'route', 'path', 'status', 'duration_ms'):
             val = getattr(record, field, None)
             if val is not None:
@@ -135,6 +140,9 @@ def configure_logging(app) -> None:
         start = getattr(g, 'request_start_time', None)
         duration_ms = round((time.perf_counter() - start) * 1000, 2) if start is not None else None
         route = request.url_rule.rule if request.url_rule else request.path
+
+        from app.metrics import record_request_metric
+        record_request_metric(route, response.status_code, duration_ms)
 
         app.logger.info(
             'request_completed',

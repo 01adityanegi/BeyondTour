@@ -62,5 +62,8 @@ def register_security_headers(app) -> None:
             response.headers['Cache-Control'] = 'private, no-store, max-age=0'
             response.headers['Pragma'] = 'no-cache'
             response.headers.add('Vary', 'Cookie')
+        elif path.startswith('/static/') and request.args.get('v'):
+            response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+            response.headers.add('Vary', 'Accept-Encoding')
 
         return response

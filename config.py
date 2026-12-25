@@ -93,6 +93,10 @@ class Config:
         'production' if os.environ.get('VERCEL') else 'development',
     )
     SENTRY_TRACES_SAMPLE_RATE = float(os.environ.get('SENTRY_TRACES_SAMPLE_RATE', 0.0))
+    OTEL_EXPORTER_OTLP_ENDPOINT = os.environ.get('OTEL_EXPORTER_OTLP_ENDPOINT', '').strip()
+    SLO_P95_MS = float(os.environ.get('SLO_P95_MS', 500.0))
+    SLO_ERROR_RATE_PCT = float(os.environ.get('SLO_ERROR_RATE_PCT', 1.0))
+    SLO_QUEUE_DELAY_S = float(os.environ.get('SLO_QUEUE_DELAY_S', 30.0))
 
     SOS_SMS_GATEWAY_KEY = os.environ.get('SOS_SMS_GATEWAY_KEY', '')
     FCM_SERVER_KEY = os.environ.get('FCM_SERVER_KEY', '')

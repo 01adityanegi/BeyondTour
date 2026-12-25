@@ -12,6 +12,12 @@ def create_app(config_class=Config):
     from app.logging_utils import configure_logging
     configure_logging(app)
 
+    from app.tracing import init_tracing
+    init_tracing(app)
+
+    from app.asset_manifest import asset_url
+    app.jinja_env.globals['asset_url'] = asset_url
+
     from app.observability import init_sentry
     init_sentry(app)
 

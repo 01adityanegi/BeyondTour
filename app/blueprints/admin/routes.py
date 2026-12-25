@@ -660,6 +660,12 @@ def feature_flags_list():
     return jsonify({'flags': get_all_flags()}), 200
 
 
+@bp.route('/metrics', methods=['GET'])
+def admin_metrics():
+    from app.metrics import compute_slo_snapshot
+    return jsonify(compute_slo_snapshot()), 200
+
+
 @bp.route('/feature-flags/<flag_name>/toggle', methods=['POST'])
 @limiter.limit("30 per minute")
 def feature_flag_toggle(flag_name):
