@@ -145,16 +145,23 @@ def _fetch_owm(lat: float, lng: float, api_key: str) -> dict | None:
         'units': 'metric',
         'appid': api_key,
     }
+    from app.resilience import TIMEOUTS, get_breaker
+    breaker = get_breaker('weather')
+    if not breaker.allow_request():
+        return None
+
     for version in ('3.0', '2.5'):
         url = f'https://api.openweathermap.org/data/{version}/onecall'
         try:
-            resp = requests.get(url, params=base_params, timeout=6)
+            resp = requests.get(url, params=base_params, timeout=TIMEOUTS['weather'])
             if resp.status_code == 200:
+                breaker.record_success()
                 return resp.json()
             if resp.status_code == 401:
                 continue   # try older version
         except requests.RequestException:
             pass
+    breaker.record_failure()
     return None
 
 

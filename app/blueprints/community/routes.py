@@ -43,15 +43,26 @@ def _upload_community_cloudinary(raw_bytes: bytes, filename: str, resource_type:
         folder = 'beyondtour/community'
         to_sign = f"folder={folder}&timestamp={timestamp}{api_secret}"
         signature = hashlib.sha1(to_sign.encode('utf-8')).hexdigest()
+        from app.resilience import TIMEOUTS, get_breaker
+        breaker = get_breaker('cloudinary')
+        if not breaker.allow_request():
+            return None
         resp = requests.post(
             f"https://api.cloudinary.com/v1_1/{cloud_name}/{resource_type}/upload",
             data={'api_key': api_key, 'timestamp': str(timestamp), 'folder': folder, 'signature': signature},
             files={'file': (filename, raw_bytes)},
-            timeout=20,
+            timeout=TIMEOUTS['cloudinary'],
         )
         if resp.ok:
+            breaker.record_success()
             return resp.json().get('secure_url')
+        breaker.record_failure()
     except Exception:
+        try:
+            from app.resilience import get_breaker
+            get_breaker('cloudinary').record_failure()
+        except Exception:
+            pass
         current_app.logger.exception('Cloudinary community upload failed')
     return None
 

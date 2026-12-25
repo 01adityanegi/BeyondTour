@@ -1,8 +1,9 @@
-from flask import render_template, current_app, make_response, jsonify
+from flask import render_template, current_app, make_response, jsonify, request
+from flask_login import login_required
 from sqlalchemy import text
 from app.blueprints.main import bp
-from app.extensions import db, limiter
-from app.models import Destination, CultureEntry, FoodItem, Hotel
+from app.extensions import csrf, db, limiter
+from app.models import BackgroundJob, Destination, CultureEntry, FoodItem, Hotel
 
 
 @bp.route('/')
@@ -103,3 +104,50 @@ def health_ready():
 
     status_code = 200 if ready else 503
     return jsonify({'status': 'ok' if ready else 'degraded', 'checks': checks}), status_code
+
+
+@bp.route('/jobs/<int:job_id>/status', methods=['GET'])
+@login_required
+def job_status(job_id):
+    job = db.session.get(BackgroundJob, job_id)
+    if not job:
+        return jsonify({'error': 'Job not found'}), 404
+    return jsonify({
+        'id': job.id,
+        'job_type': job.job_type,
+        'priority': job.priority,
+        'status': job.status,
+        'attempts': job.attempts,
+        'max_attempts': job.max_attempts,
+        'last_error': job.last_error,
+    }), 200
+
+
+@bp.route('/jobs/callback', methods=['POST'])
+@csrf.exempt
+@limiter.limit("60 per minute")
+def job_callback():
+    from app.job_queue import process_job_execution
+    from app.webhooks import verify_webhook_signature
+
+    secret = current_app.config.get('WEBHOOK_SIGNING_SECRET', '')
+    raw_body = request.get_data()
+    ok, err = verify_webhook_signature(
+        raw_body,
+        request.headers.get('X-Signature'),
+        request.headers.get('X-Timestamp'),
+        secret,
+    )
+    if not ok:
+        return jsonify({'error': err or 'Unauthorized'}), 401
+
+    import json as _json
+    try:
+        data = _json.loads(raw_body.decode('utf-8')) if raw_body else {}
+    except ValueError:
+        data = {}
+    job_id = data.get('job_id')
+    if not job_id:
+        return jsonify({'error': 'Missing job_id'}), 400
+    job = process_job_execution(int(job_id), lambda payload: {'acknowledged': True, **payload})
+    return jsonify({'id': job.id, 'status': job.status}), 200

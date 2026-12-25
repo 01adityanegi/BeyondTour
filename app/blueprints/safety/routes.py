@@ -157,9 +157,25 @@ def trigger_sos():
         f'Contacts: {contact_names}'
     )
 
+    # Enqueue high-priority SOS dispatch (bypasses normal job backlog)
+    sos_job_id = None
+    if not sms_throttled:
+        try:
+            from app.job_queue import enqueue_job
+            sos_job = enqueue_job(
+                'sos_dispatch',
+                {'alert_id': alert.id, 'user_id': current_user.id, 'district': district},
+                priority='high',
+                idempotency_key=f'sos:{alert.id}',
+            )
+            sos_job_id = sos_job.id
+        except Exception:
+            pass
+
     return jsonify({
         'ok': True,
         'alert_id': alert.id,
+        'sos_job_id': sos_job_id,
         'message': 'SOS logged. Please call 112 immediately.',
         'helpline': '112',
         'contacts_notified': 0 if sms_throttled else len(contacts),

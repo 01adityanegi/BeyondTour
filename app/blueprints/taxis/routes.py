@@ -248,6 +248,27 @@ def book_taxi(taxi_id):
         )
         return redirect(url_for('taxis.index'))
 
+    from app.idempotency import check_idempotency, extract_idempotency_key, save_idempotency
+    idem_key = extract_idempotency_key()
+    idem_hash = None
+    if idem_key:
+        idem_payload = {
+            'taxi_id': taxi.id,
+            'check_in': check_in.isoformat(),
+            'check_out': check_out.isoformat(),
+            'guests': guests,
+            'advance': payment['advance_amount'],
+        }
+        state, info = check_idempotency(current_user.id, 'booking:taxi', idem_key, idem_payload)
+        if state == 'conflict':
+            return jsonify({'error': 'Idempotency-Key reused with different booking details'}), 409
+        if state == 'replay':
+            if request.is_json:
+                return jsonify(info['body']), info['status']
+            flash('Booking already submitted (duplicate request ignored).', 'info')
+            return redirect(url_for('taxis.index'))
+        idem_hash = info
+
     msg_parts = []
     if pickup_drop:
         msg_parts.append(f"Route / Pickup-Drop: {pickup_drop}")
@@ -288,6 +309,16 @@ def book_taxi(taxi_id):
     )
     db.session.add(inbox_msg)
     db.session.commit()
+
+    if idem_key and idem_hash:
+        save_idempotency(
+            current_user.id,
+            'booking:taxi',
+            idem_key,
+            idem_hash,
+            200,
+            {'booking_id': booking.id, 'total_amount': total_amount},
+        )
 
     flash(
         f"Taxi request #{booking.id} sent to {taxi.name}! Advance: ₹{payment['advance_amount']:,} (10% BeyondTour fee: ₹{payment['commission_amount']:,}).",

@@ -733,3 +733,42 @@ class PriceBand(BaseModel):
     __table_args__ = (
         db.UniqueConstraint('category', 'district', name='uq_pricebands_cat_district'),
     )
+
+
+# ---------------------------------------------------------------------------
+# Idempotency Keys — prevent duplicate bookings/payments/jobs on retries
+# ---------------------------------------------------------------------------
+class IdempotencyKey(BaseModel):
+    __tablename__ = 'idempotency_keys'
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(128), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    scope = db.Column(db.String(80), nullable=False)
+    request_hash = db.Column(db.String(64), nullable=False)
+    response_status = db.Column(db.Integer, nullable=False, default=200)
+    response_body = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'scope', 'key', name='uq_idempotency_user_scope_key'),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Serverless Background Jobs — status, retries with backoff, DLQ & SOS priority
+# ---------------------------------------------------------------------------
+class BackgroundJob(BaseModel):
+    __tablename__ = 'background_jobs'
+    id = db.Column(db.Integer, primary_key=True)
+    job_type = db.Column(db.String(50), nullable=False, index=True)   # ai_itinerary | media_process | email | sms | sos_dispatch
+    priority = db.Column(db.String(20), nullable=False, default='normal', index=True)  # high | normal
+    status = db.Column(db.String(20), nullable=False, default='queued', index=True)    # queued | running | completed | retrying | dead_letter
+    payload_json = db.Column(db.Text)
+    result_json = db.Column(db.Text)
+    attempts = db.Column(db.Integer, default=0)
+    max_attempts = db.Column(db.Integer, default=3)
+    next_retry_at = db.Column(db.DateTime)
+    last_error = db.Column(db.Text)
+    idempotency_key = db.Column(db.String(128), index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

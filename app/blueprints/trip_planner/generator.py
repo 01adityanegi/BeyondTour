@@ -1854,7 +1854,12 @@ CRITICAL: Do NOT output ANY emojis (no cars, lights, mountains, people, etc.). U
             }
         }
 
-        resp = requests.post(url, json=payload, timeout=8)
+        from app.resilience import TIMEOUTS, get_breaker
+        breaker = get_breaker('gemini')
+        if not breaker.allow_request():
+            return None
+
+        resp = requests.post(url, json=payload, timeout=TIMEOUTS['gemini'])
         if resp.status_code == 200:
             data = resp.json()
             text_resp = data['candidates'][0]['content']['parts'][0]['text']
@@ -1862,10 +1867,14 @@ CRITICAL: Do NOT output ANY emojis (no cars, lights, mountains, people, etc.). U
             if match:
                 parsed_json = json.loads(match.group())
                 if 'days' in parsed_json and len(parsed_json['days']) > 0:
+                    breaker.record_success()
                     parsed_json['query_prompt'] = user_prompt
                     return parsed_json
-    except Exception as e:
-        # Fallback to local high-fidelity generator
-        pass
+        breaker.record_failure()
+    except Exception:
+        try:
+            get_breaker('gemini').record_failure()
+        except Exception:
+            pass
 
     return None

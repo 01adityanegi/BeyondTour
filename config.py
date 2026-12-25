@@ -96,6 +96,9 @@ class Config:
 
     SOS_SMS_GATEWAY_KEY = os.environ.get('SOS_SMS_GATEWAY_KEY', '')
     FCM_SERVER_KEY = os.environ.get('FCM_SERVER_KEY', '')
+    QSTASH_TOKEN = os.environ.get('QSTASH_TOKEN', '').strip()
+    QSTASH_URL = os.environ.get('QSTASH_URL', 'https://qstash.upstash.io/v2/publish').strip()
+    WEBHOOK_SIGNING_SECRET = os.environ.get('WEBHOOK_SIGNING_SECRET', '').strip()
     LOCATION_SHARE_TTL_HOURS = int(os.environ.get('LOCATION_SHARE_TTL_HOURS', 4))
     ITEMS_PER_PAGE = 12
     STUB_AI = not bool(os.environ.get('GEMINI_API_KEY', ''))

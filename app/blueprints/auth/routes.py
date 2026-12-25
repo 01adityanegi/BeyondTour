@@ -566,6 +566,7 @@ def google_callback():
         flash('Google Sign-In is not configured on this server.', 'warning')
         return redirect(url_for('auth.login'))
 
+    from app.resilience import TIMEOUTS
     try:
         token_resp = requests.post(
             GOOGLE_TOKEN_URL,
@@ -576,7 +577,7 @@ def google_callback():
                 'redirect_uri': _get_google_redirect_uri(),
                 'grant_type': 'authorization_code',
             },
-            timeout=10,
+            timeout=TIMEOUTS['oauth'],
         )
         token_data = token_resp.json() if token_resp.ok else {}
     except Exception:
@@ -593,7 +594,7 @@ def google_callback():
         userinfo_resp = requests.get(
             GOOGLE_USERINFO_URL,
             headers={'Authorization': f'Bearer {access_token}'},
-            timeout=10,
+            timeout=TIMEOUTS['oauth'],
         )
         userinfo = userinfo_resp.json() if userinfo_resp.ok else {}
     except Exception:

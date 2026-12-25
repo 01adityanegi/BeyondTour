@@ -13,12 +13,7 @@ Maps to: 0-33 → green ("Quiet"), 34-66 → yellow ("Moderate"), 67-100 → red
 Results are cached in-process for 15 minutes (simple dict cache).
 """
 from __future__ import annotations
-import time
 from datetime import datetime, timedelta
-
-# In-process cache: {destination_id: (score_dict, expiry_epoch)}
-_cache: dict[int, tuple[dict, float]] = {}
-_CACHE_TTL = 900  # 15 minutes
 
 EXPLANATION = (
     "This is a modelled estimate — not a surveillance feed. "
@@ -125,11 +120,6 @@ def compute_crowd_score(destination_id: int, district: str | None = None) -> dic
     if redis_cached:
         return redis_cached
 
-    now = time.time()
-    cached = _cache.get(destination_id)
-    if cached and cached[1] > now:
-        return cached[0]
-
     # a) Baseline tier for this month and day_type
     base_score = 25.0  # default mid-range if no data
     try:
@@ -161,7 +151,6 @@ def compute_crowd_score(destination_id: int, district: str | None = None) -> dic
         'checkins': round(live_score),
     }
 
-    _cache[destination_id] = (result, now + _CACHE_TTL)
     cache_set_json(f'crowd:{destination_id}', result, CACHE_TTLS['crowd'])
     return result
 
@@ -170,8 +159,6 @@ def invalidate_cache(destination_id: int | None = None):
     """Call this when a new community post is added to refresh scores."""
     from app.cache import cache_invalidate_prefix
     if destination_id:
-        _cache.pop(destination_id, None)
         cache_invalidate_prefix(f'crowd:{destination_id}')
     else:
-        _cache.clear()
         cache_invalidate_prefix('crowd:')
