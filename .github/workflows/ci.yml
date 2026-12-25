@@ -52,7 +52,7 @@ jobs:
           pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Lint (ruff)
-        run: ruff check app/logging_utils.py app/feature_flags.py app/observability.py app/security_headers.py app/rbac.py app/sql_safety.py app/two_factor.py app/rls.py app/webhooks.py tests
+        run: ruff check app/logging_utils.py app/feature_flags.py app/observability.py app/security_headers.py app/rbac.py app/sql_safety.py app/two_factor.py app/rls.py app/webhooks.py app/pagination.py app/cache.py tests
 
       - name: Run integration & unit tests (pytest)
         env:

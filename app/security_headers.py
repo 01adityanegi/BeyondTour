@@ -1,5 +1,19 @@
-"""HTTP security headers and Content Security Policy middleware."""
+"""HTTP security headers, CSP, and private-page cache isolation middleware."""
 from flask import request
+from flask_login import current_user
+
+_PRIVATE_PATH_PREFIXES = (
+    '/admin',
+    '/auth',
+    '/dashboard',
+    '/my-trips',
+    '/wishlist',
+    '/guides/inbox',
+    '/taxis/inbox',
+    '/taxis/dashboard',
+    '/safety/contacts',
+    '/safety/sos',
+)
 
 CSP_POLICY = (
     "default-src 'self'; "
@@ -37,4 +51,16 @@ def register_security_headers(app) -> None:
                 'Strict-Transport-Security',
                 'max-age=31536000; includeSubDomains',
             )
+
+        # Never allow shared/CDN caches to store private or authenticated pages
+        path = request.path or '/'
+        is_private = (
+            getattr(current_user, 'is_authenticated', False)
+            or any(path.startswith(p) for p in _PRIVATE_PATH_PREFIXES)
+        )
+        if is_private:
+            response.headers['Cache-Control'] = 'private, no-store, max-age=0'
+            response.headers['Pragma'] = 'no-cache'
+            response.headers.add('Vary', 'Cookie')
+
         return response

@@ -120,6 +120,11 @@ def compute_crowd_score(destination_id: int, district: str | None = None) -> dic
     Main entry point. Returns a dict with score, tier, label, color classes,
     and the explanation text shown in the UI tooltip.
     """
+    from app.cache import CACHE_TTLS, cache_get_json, cache_set_json
+    redis_cached = cache_get_json(f'crowd:{destination_id}')
+    if redis_cached:
+        return redis_cached
+
     now = time.time()
     cached = _cache.get(destination_id)
     if cached and cached[1] > now:
@@ -157,12 +162,16 @@ def compute_crowd_score(destination_id: int, district: str | None = None) -> dic
     }
 
     _cache[destination_id] = (result, now + _CACHE_TTL)
+    cache_set_json(f'crowd:{destination_id}', result, CACHE_TTLS['crowd'])
     return result
 
 
 def invalidate_cache(destination_id: int | None = None):
     """Call this when a new community post is added to refresh scores."""
+    from app.cache import cache_invalidate_prefix
     if destination_id:
         _cache.pop(destination_id, None)
+        cache_invalidate_prefix(f'crowd:{destination_id}')
     else:
         _cache.clear()
+        cache_invalidate_prefix('crowd:')

@@ -73,6 +73,8 @@ def _upsert_band(db, PriceBand, category, district, median, low, high, count):
     band.iqr_high = round(high, 2)
     band.sample_count = count
     band.computed_at = datetime.utcnow()
+    from app.cache import cache_invalidate_prefix
+    cache_invalidate_prefix('price_bands:')
 
 
 def check_price(category: str, district: str | None, price: float) -> dict:
@@ -90,26 +92,39 @@ def check_price(category: str, district: str | None, price: float) -> dict:
         return {'is_above_band': False, 'is_below_band': False,
                 'median': None, 'band_high': None, 'label': ''}
     try:
-        from app.models import PriceBand
-        band = PriceBand.query.filter_by(category=category, district=district).first()
-        if not band or band.sample_count < 2:
-            # Re-compute if no data
-            compute_price_bands()
+        from app.cache import CACHE_TTLS, cache_get_json, cache_set_json
+        redis_key = f'price_bands:{category}:{district}'
+        band_data = cache_get_json(redis_key)
+        if band_data is None:
+            from app.models import PriceBand
             band = PriceBand.query.filter_by(category=category, district=district).first()
-        if not band:
-            return {'is_above_band': False, 'is_below_band': False,
-                    'median': None, 'band_high': None, 'label': ''}
+            if not band or band.sample_count < 2:
+                # Re-compute if no data
+                compute_price_bands()
+                band = PriceBand.query.filter_by(category=category, district=district).first()
+            if not band:
+                return {'is_above_band': False, 'is_below_band': False,
+                        'median': None, 'band_high': None, 'label': ''}
+            band_data = {
+                'median_price': band.median_price,
+                'iqr_low': band.iqr_low,
+                'iqr_high': band.iqr_high,
+            }
+            cache_set_json(redis_key, band_data, CACHE_TTLS['price_bands'])
 
-        is_above = price > band.iqr_high
-        is_below = band.iqr_low > 0 and price < band.iqr_low
+        iqr_low = band_data['iqr_low']
+        iqr_high = band_data['iqr_high']
+        median_price = band_data['median_price']
+        is_above = price > iqr_high
+        is_below = iqr_low > 0 and price < iqr_low
         label = ''
         if is_above:
-            label = f'Above typical price for {district} ({category}s usually ₹{band.iqr_low:,.0f}–₹{band.iqr_high:,.0f}/night)'
+            label = f'Above typical price for {district} ({category}s usually ₹{iqr_low:,.0f}–₹{iqr_high:,.0f}/night)'
         return {
             'is_above_band': is_above,
             'is_below_band': is_below,
-            'median': band.median_price,
-            'band_high': band.iqr_high,
+            'median': median_price,
+            'band_high': iqr_high,
             'label': label,
         }
     except Exception:

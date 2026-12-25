@@ -215,16 +215,26 @@ def get_weather(lat: float | None, lng: float | None,
     if not api_key:
         return _get_stub_weather()
 
-    # Try cache first
+    from app.cache import CACHE_TTLS, cache_get_json, cache_set_json
+    redis_key = f'weather:{location_key}'
+    redis_cached = cache_get_json(redis_key)
+    if redis_cached:
+        return redis_cached
+
+    # Try DB cache first
     cached = _get_cached(location_key)
     if cached:
-        return _parse_owm(cached)
+        parsed = _parse_owm(cached)
+        cache_set_json(redis_key, parsed, CACHE_TTLS['weather'])
+        return parsed
 
     # Fetch fresh
     raw = _fetch_owm(lat, lng, api_key)
     if raw:
         _store_cache(location_key, lat, lng, raw)
-        return _parse_owm(raw)
+        parsed = _parse_owm(raw)
+        cache_set_json(redis_key, parsed, CACHE_TTLS['weather'])
+        return parsed
 
     # Graceful fallback
     return _get_stub_weather()

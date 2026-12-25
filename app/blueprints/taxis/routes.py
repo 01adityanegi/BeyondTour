@@ -4,10 +4,12 @@ from datetime import datetime, date, timedelta
 from werkzeug.utils import secure_filename
 from flask import render_template, request, redirect, url_for, flash, jsonify, abort, current_app
 from flask_login import login_required, current_user
+from sqlalchemy.orm import joinedload
 from app.blueprints.taxis import bp
 from app.extensions import db
 from app.models import TaxiDriver, Booking, Review, TaxiMessage, User
 from app.payment_utils import compute_payment_breakdown
+from app.pagination import clamp_pagination, cursor_paginate_desc
 
 
 def _get_taxi_for_user(user):
@@ -343,7 +345,12 @@ def driver_dashboard():
         flash('Taxi profile and availability updated.', 'success')
         return redirect(url_for('taxis.driver_dashboard'))
 
-    bookings = Booking.query.filter_by(target_type='taxi', target_id=taxi.id).order_by(Booking.created_at.desc()).all()
+    bookings = (
+        Booking.query.options(joinedload(Booking.user))
+        .filter_by(target_type='taxi', target_id=taxi.id)
+        .order_by(Booking.created_at.desc())
+        .all()
+    )
     confirmed = [b for b in bookings if b.status == 'confirmed']
     total_payout = sum((b.net_payout or 0) for b in confirmed)
 
@@ -474,7 +481,20 @@ def taxi_inbox():
             flash('Reply sent to traveler.', 'success')
             return redirect(url_for('taxis.taxi_inbox', traveler_id=traveler_id))
 
-        all_msgs = TaxiMessage.query.filter_by(taxi_id=taxi_profile.id).order_by(TaxiMessage.created_at.desc()).all()
+        active_traveler_id = request.args.get('traveler_id', type=int)
+
+        if active_traveler_id:
+            TaxiMessage.query.filter_by(
+                taxi_id=taxi_profile.id, traveler_id=active_traveler_id, sender_role='traveler', is_read=False
+            ).update({'is_read': True})
+            db.session.commit()
+
+        all_msgs = (
+            TaxiMessage.query.options(joinedload(TaxiMessage.traveler))
+            .filter_by(taxi_id=taxi_profile.id)
+            .order_by(TaxiMessage.created_at.desc())
+            .all()
+        )
         threads_map = {}
         for m in all_msgs:
             if m.traveler_id not in threads_map:
@@ -483,23 +503,50 @@ def taxi_inbox():
                 threads_map[m.traveler_id]['unread_count'] += 1
 
         threads = list(threads_map.values())
-        active_traveler_id = request.args.get('traveler_id', type=int)
         if not active_traveler_id and threads:
             active_traveler_id = threads[0]['traveler'].id
-
-        active_traveler = User.query.get(active_traveler_id) if active_traveler_id else None
-        active_messages = []
-        if active_traveler:
-            unread = TaxiMessage.query.filter_by(
-                taxi_id=taxi_profile.id, traveler_id=active_traveler.id, sender_role='traveler', is_read=False
-            ).all()
-            if unread:
-                for m in unread:
-                    m.is_read = True
+            updated = TaxiMessage.query.filter_by(
+                taxi_id=taxi_profile.id, traveler_id=active_traveler_id, sender_role='traveler', is_read=False
+            ).update({'is_read': True})
+            if updated:
                 db.session.commit()
-            active_messages = TaxiMessage.query.filter_by(
-                taxi_id=taxi_profile.id, traveler_id=active_traveler.id
-            ).order_by(TaxiMessage.created_at.asc()).all()
+                all_msgs = (
+                    TaxiMessage.query.options(joinedload(TaxiMessage.traveler))
+                    .filter_by(taxi_id=taxi_profile.id)
+                    .order_by(TaxiMessage.created_at.desc())
+                    .all()
+                )
+                threads_map = {}
+                for m in all_msgs:
+                    if m.traveler_id not in threads_map:
+                        threads_map[m.traveler_id] = {'traveler': m.traveler, 'last_message': m, 'unread_count': 0}
+                    if m.sender_role == 'traveler' and not m.is_read:
+                        threads_map[m.traveler_id]['unread_count'] += 1
+                threads = list(threads_map.values())
+
+        active_traveler = db.session.get(User, active_traveler_id) if active_traveler_id else None
+        active_messages = []
+        next_msg_cursor = None
+        if active_traveler:
+            msg_cursor = request.args.get('msg_cursor', type=int)
+            msg_limit = request.args.get('msg_limit', type=int) or 30
+            if msg_cursor is not None or request.args.get('format') == 'json':
+                msg_q = TaxiMessage.query.filter_by(
+                    taxi_id=taxi_profile.id, traveler_id=active_traveler.id
+                )
+                active_messages, next_msg_cursor = cursor_paginate_desc(
+                    msg_q, TaxiMessage.id, cursor=msg_cursor, limit=msg_limit
+                )
+                if request.args.get('format') == 'json':
+                    return jsonify({
+                        'items': [
+                            {'id': m.id, 'sender_role': m.sender_role, 'message': m.message}
+                            for m in active_messages
+                        ],
+                        'next_cursor': next_msg_cursor,
+                    }), 200
+            else:
+                active_messages = [m for m in reversed(all_msgs) if m.traveler_id == active_traveler.id]
 
         return render_template(
             'taxis/inbox.html',
@@ -511,7 +558,12 @@ def taxi_inbox():
             title='Taxi Driver Messages Inbox — Beyond Tour'
         )
 
-    my_msgs = TaxiMessage.query.filter_by(traveler_id=current_user.id).order_by(TaxiMessage.created_at.desc()).all()
+    my_msgs = (
+        TaxiMessage.query.options(joinedload(TaxiMessage.taxi))
+        .filter_by(traveler_id=current_user.id)
+        .order_by(TaxiMessage.created_at.desc())
+        .all()
+    )
     driver_threads_map = {}
     for m in my_msgs:
         if m.taxi_id not in driver_threads_map:

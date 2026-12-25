@@ -107,6 +107,10 @@ def load_user(user_id):
 # ---------------------------------------------------------------------------
 class Destination(BaseModel):
     __tablename__ = 'destinations'
+    __table_args__ = (
+        db.Index('ix_destinations_district_featured', 'district', 'featured'),
+        db.Index('ix_destinations_region_category', 'region', 'category'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), nullable=False)
     slug = db.Column(db.String(200), unique=True)
@@ -135,6 +139,10 @@ class Destination(BaseModel):
 # ---------------------------------------------------------------------------
 class CultureEntry(BaseModel):
     __tablename__ = 'culture_entries'
+    __table_args__ = (
+        db.Index('ix_culture_type_month', 'entry_type', 'month_number'),
+        db.Index('ix_culture_region_district', 'region', 'district'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     slug = db.Column(db.String(150), unique=True, index=True)
     region = db.Column(db.String(20))        # kumaon | garhwal
@@ -212,6 +220,10 @@ class FoodItem(BaseModel):
 # ---------------------------------------------------------------------------
 class Hotel(BaseModel):
     __tablename__ = 'hotels'
+    __table_args__ = (
+        db.Index('ix_hotels_status_district_price', 'status', 'district', 'price_min'),
+        db.Index('ix_hotels_owner_id', 'owner_id'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     owner_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     name = db.Column(db.String(200), nullable=False)
@@ -245,6 +257,10 @@ class Hotel(BaseModel):
 # ---------------------------------------------------------------------------
 class Guide(BaseModel):
     __tablename__ = 'guides'
+    __table_args__ = (
+        db.Index('ix_guides_status_district_rating', 'status', 'district', 'rating'),
+        db.Index('ix_guides_user_id', 'user_id'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     name = db.Column(db.String(120), nullable=False)
@@ -277,6 +293,9 @@ class Guide(BaseModel):
 # ---------------------------------------------------------------------------
 class Trip(BaseModel):
     __tablename__ = 'trips'
+    __table_args__ = (
+        db.Index('ix_trips_user_created', 'user_id', 'created_at'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     title = db.Column(db.String(300))
@@ -297,6 +316,9 @@ class Trip(BaseModel):
 # ---------------------------------------------------------------------------
 class Review(BaseModel):
     __tablename__ = 'reviews'
+    __table_args__ = (
+        db.Index('ix_reviews_target_created', 'target_type', 'target_id', 'created_at'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     target_type = db.Column(db.String(30))  # destination | hotel | guide
@@ -312,6 +334,9 @@ class Review(BaseModel):
 # ---------------------------------------------------------------------------
 class Wishlist(BaseModel):
     __tablename__ = 'wishlist'
+    __table_args__ = (
+        db.Index('ix_wishlist_user_target', 'user_id', 'target_type', 'target_id'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     target_type = db.Column(db.String(30))
@@ -324,6 +349,11 @@ class Wishlist(BaseModel):
 # ---------------------------------------------------------------------------
 class CommunityPost(BaseModel):
     __tablename__ = 'community_posts'
+    __table_args__ = (
+        db.Index('ix_community_district_created', 'district_tag', 'created_at'),
+        db.Index('ix_community_user_created', 'user_id', 'created_at'),
+        db.Index('ix_community_flagged_created', 'is_flagged', 'created_at'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     title = db.Column(db.String(220))
@@ -401,6 +431,10 @@ class PostLike(BaseModel):
 # ---------------------------------------------------------------------------
 class Booking(BaseModel):
     __tablename__ = 'bookings'
+    __table_args__ = (
+        db.Index('ix_bookings_target_status_created', 'target_type', 'target_id', 'status', 'created_at'),
+        db.Index('ix_bookings_user_created', 'user_id', 'created_at'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     target_type = db.Column(db.String(20))  # hotel | guide | taxi
@@ -424,6 +458,9 @@ class Booking(BaseModel):
 # ---------------------------------------------------------------------------
 class TaxiDriver(BaseModel):
     __tablename__ = 'taxi_drivers'
+    __table_args__ = (
+        db.Index('ix_taxi_status_district_verified', 'status', 'district', 'verified'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True, index=True)
     name = db.Column(db.String(120), nullable=False)

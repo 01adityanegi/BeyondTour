@@ -11,8 +11,10 @@ import requests
 from werkzeug.utils import secure_filename
 from flask import render_template, request, redirect, url_for, flash, jsonify, current_app, abort
 from flask_login import login_required, current_user
+from sqlalchemy.orm import joinedload
 from app.blueprints.community import bp
 from app.extensions import db, limiter
+from app.pagination import clamp_pagination, cursor_paginate_desc
 from app.models import CommunityPost, User, Comment, PostLike
 
 IG_REGEX = re.compile(r'(?:https?:\/\/)?(?:www\.)?instagram\.com\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)', re.IGNORECASE)
@@ -163,7 +165,40 @@ def index():
     elif format_filter == 'blogs':
         query = query.filter(CommunityPost.media_type == 'blog')
 
-    posts = query.order_by(CommunityPost.created_at.desc()).paginate(page=page, per_page=16, error_out=False)
+    cursor = request.args.get('cursor', type=int)
+    _, per_page = clamp_pagination(page, request.args.get('limit', type=int), default_per_page=16)
+
+    if cursor is not None or request.args.get('format') == 'json':
+        items, next_cursor = cursor_paginate_desc(
+            query.options(joinedload(CommunityPost.user)),
+            CommunityPost.id,
+            cursor=cursor,
+            limit=per_page,
+        )
+        if request.args.get('format') == 'json':
+            return jsonify({
+                'items': [
+                    {
+                        'id': p.id,
+                        'title': p.title,
+                        'content': p.content,
+                        'district_tag': p.district_tag,
+                        'media_type': p.media_type,
+                        'author': p.user.name if p.user else 'Traveler',
+                        'created_at': p.created_at.isoformat() if p.created_at else None,
+                    }
+                    for p in items
+                ],
+                'next_cursor': next_cursor,
+            }), 200
+        posts = items
+    else:
+        next_cursor = None
+        posts = (
+            query.options(joinedload(CommunityPost.user))
+            .order_by(CommunityPost.created_at.desc())
+            .paginate(page=page, per_page=per_page, error_out=False)
+        )
 
     user_liked_post_ids = set()
     if current_user.is_authenticated:

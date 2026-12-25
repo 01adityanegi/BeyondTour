@@ -2,6 +2,7 @@ import os
 import shutil
 from datetime import timedelta
 from dotenv import load_dotenv
+from sqlalchemy.pool import NullPool
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 load_dotenv(os.path.join(BASE_DIR, '.env'))
@@ -23,6 +24,23 @@ def _default_db_uri() -> str:
     return 'sqlite:///' + local_db
 
 
+def build_engine_options(db_uri: str, *, use_external_pooler: bool | None = None) -> dict:
+    """Return SQLAlchemy engine options suited to local dev or serverless PgBouncer."""
+    if db_uri.startswith('sqlite:'):
+        return {}
+    if use_external_pooler is None:
+        use_external_pooler = bool(os.environ.get('VERCEL') or os.environ.get('USE_EXTERNAL_POOLER', '0') == '1')
+    if use_external_pooler:
+        # External pooler (PgBouncer/Neon/Supavisor) manages pooling; NullPool prevents leaked idle connections
+        return {'poolclass': NullPool}
+    return {
+        'pool_pre_ping': True,
+        'pool_recycle': 300,
+        'pool_size': int(os.environ.get('DB_POOL_SIZE', 5)),
+        'max_overflow': int(os.environ.get('DB_MAX_OVERFLOW', 5)),
+    }
+
+
 _DB_URI = _default_db_uri()
 
 
@@ -31,11 +49,7 @@ class Config:
     
     SQLALCHEMY_DATABASE_URI = _DB_URI
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = (
-        {}
-        if _DB_URI.startswith('sqlite:')
-        else {'pool_pre_ping': True, 'pool_recycle': 300}
-    )
+    SQLALCHEMY_ENGINE_OPTIONS = build_engine_options(_DB_URI)
     AUTO_SYNC_SCHEMA = os.environ.get(
         'AUTO_SYNC_SCHEMA',
         '0' if _DB_URI.startswith('postgresql:') else '0',

@@ -2,10 +2,12 @@ import json
 from datetime import datetime, date, timedelta
 from flask import render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
+from sqlalchemy.orm import joinedload
 from app.blueprints.guides import bp
 from app.extensions import db
 from app.models import Guide, Booking, Review, CultureEntry, GuideMessage, User
 from app.payment_utils import compute_payment_breakdown
+from app.pagination import clamp_pagination, cursor_paginate_desc
 
 from app.district_cards import get_guide_location_cards, get_district_search_terms
 
@@ -29,11 +31,20 @@ def index():
             conditions.append(Guide.bio.ilike(f'%{term}%'))
             conditions.append(Guide.name.ilike(f'%{term}%'))
         query = query.filter(db.or_(*conditions))
-    guides = query.order_by(Guide.verified.desc(), Guide.rating.desc()).all()
+    page, per_page = clamp_pagination(
+        request.args.get('page', 1, type=int),
+        request.args.get('per_page', type=int),
+        default_per_page=24,
+    )
+    pagination = query.order_by(Guide.verified.desc(), Guide.rating.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    guides = pagination.items
 
     return render_template(
         'guides/index.html',
         guides=guides,
+        pagination=pagination,
         active_region=region,
         active_district=district,
         location_cards=location_cards,
@@ -373,7 +384,23 @@ def guide_inbox():
             flash('Reply sent to traveler on Beyond Tour.', 'success')
             return redirect(url_for('guides.guide_inbox', traveler_id=traveler_id))
 
-        all_msgs = GuideMessage.query.filter_by(guide_id=guide_profile.id).order_by(GuideMessage.created_at.desc()).all()
+        active_traveler_id = request.args.get('traveler_id', type=int)
+        if active_traveler_id:
+            updated = GuideMessage.query.filter_by(
+                guide_id=guide_profile.id,
+                traveler_id=active_traveler_id,
+                sender_role='traveler',
+                is_read=False,
+            ).update({'is_read': True})
+            if updated:
+                db.session.commit()
+
+        all_msgs = (
+            GuideMessage.query.options(joinedload(GuideMessage.traveler))
+            .filter_by(guide_id=guide_profile.id)
+            .order_by(GuideMessage.created_at.desc())
+            .all()
+        )
         threads_map = {}
         for m in all_msgs:
             if m.traveler_id not in threads_map:
@@ -386,39 +413,70 @@ def guide_inbox():
                 threads_map[m.traveler_id]['unread_count'] += 1
 
         threads = list(threads_map.values())
-        active_traveler_id = request.args.get('traveler_id', type=int)
         if not active_traveler_id and threads:
             active_traveler_id = threads[0]['traveler'].id
+            updated = GuideMessage.query.filter_by(
+                guide_id=guide_profile.id,
+                traveler_id=active_traveler_id,
+                sender_role='traveler',
+                is_read=False,
+            ).update({'is_read': True})
+            if updated:
+                db.session.commit()
+                all_msgs = (
+                    GuideMessage.query.options(joinedload(GuideMessage.traveler))
+                    .filter_by(guide_id=guide_profile.id)
+                    .order_by(GuideMessage.created_at.desc())
+                    .all()
+                )
+                threads_map = {}
+                for m in all_msgs:
+                    if m.traveler_id not in threads_map:
+                        threads_map[m.traveler_id] = {'traveler': m.traveler, 'last_message': m, 'unread_count': 0}
+                    if m.sender_role == 'traveler' and not m.is_read:
+                        threads_map[m.traveler_id]['unread_count'] += 1
+                threads = list(threads_map.values())
 
-        active_traveler = User.query.get(active_traveler_id) if active_traveler_id else None
+        active_traveler = db.session.get(User, active_traveler_id) if active_traveler_id else None
         active_messages = []
         active_bookings = []
+        next_msg_cursor = None
         if active_traveler:
-            unread = GuideMessage.query.filter_by(
-                guide_id=guide_profile.id,
-                traveler_id=active_traveler.id,
-                sender_role='traveler',
-                is_read=False
-            ).all()
-            if unread:
-                for m in unread:
-                    m.is_read = True
-                db.session.commit()
-            active_messages = GuideMessage.query.filter_by(
-                guide_id=guide_profile.id,
-                traveler_id=active_traveler.id
-            ).order_by(GuideMessage.created_at.asc()).all()
+            msg_cursor = request.args.get('msg_cursor', type=int)
+            msg_limit = request.args.get('msg_limit', type=int) or 30
+            if msg_cursor is not None or request.args.get('format') == 'json':
+                msg_q = GuideMessage.query.filter_by(
+                    guide_id=guide_profile.id, traveler_id=active_traveler.id
+                )
+                active_messages, next_msg_cursor = cursor_paginate_desc(
+                    msg_q, GuideMessage.id, cursor=msg_cursor, limit=msg_limit
+                )
+                if request.args.get('format') == 'json':
+                    return jsonify({
+                        'items': [
+                            {'id': m.id, 'sender_role': m.sender_role, 'message': m.message}
+                            for m in active_messages
+                        ],
+                        'next_cursor': next_msg_cursor,
+                    }), 200
+            else:
+                active_messages = [m for m in reversed(all_msgs) if m.traveler_id == active_traveler.id]
             active_bookings = Booking.query.filter_by(
                 target_type='guide',
                 target_id=guide_profile.id,
                 user_id=active_traveler.id
             ).order_by(Booking.created_at.desc()).all()
 
-        confirmed_bookings = Booking.query.filter_by(
-            target_type='guide',
-            target_id=guide_profile.id,
-            status='confirmed'
-        ).order_by(Booking.check_in.asc()).all()
+        confirmed_bookings = (
+            Booking.query.options(joinedload(Booking.user))
+            .filter_by(
+                target_type='guide',
+                target_id=guide_profile.id,
+                status='confirmed'
+            )
+            .order_by(Booking.check_in.asc())
+            .all()
+        )
 
         booked_calendar = {}
         for cb in confirmed_bookings:
@@ -451,7 +509,12 @@ def guide_inbox():
         )
 
     # Traveler mode: show all guides this traveler has messaged
-    my_msgs = GuideMessage.query.filter_by(traveler_id=current_user.id).order_by(GuideMessage.created_at.desc()).all()
+    my_msgs = (
+        GuideMessage.query.options(joinedload(GuideMessage.guide))
+        .filter_by(traveler_id=current_user.id)
+        .order_by(GuideMessage.created_at.desc())
+        .all()
+    )
     guide_threads_map = {}
     for m in my_msgs:
         if m.guide_id not in guide_threads_map:

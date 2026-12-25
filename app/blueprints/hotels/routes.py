@@ -1,4 +1,5 @@
 from flask import render_template, request
+from sqlalchemy.orm import joinedload
 from app.blueprints.hotels import bp
 from app.extensions import db
 from app.models import Hotel, Review
@@ -6,6 +7,7 @@ from app.district_cards import get_hotel_location_cards, get_district_search_ter
 from app.services.weather import get_weather
 from app.services.price_bands import check_price
 from app.sql_safety import allowlisted_sort
+from app.pagination import clamp_pagination
 
 
 @bp.route('/')
@@ -62,9 +64,15 @@ def index():
         'featured': (Hotel.featured.desc(), Hotel.price_min.asc()),
         'price_asc': (Hotel.price_min.asc(), Hotel.rating.desc()),
     }
-    query = query.order_by(*allowlisted_sort(sort, sort_map, 'price_asc'))
-
-    hotels = query.all()
+    page, per_page = clamp_pagination(
+        request.args.get('page', 1, type=int),
+        request.args.get('per_page', type=int),
+        default_per_page=24,
+    )
+    pagination = query.order_by(*allowlisted_sort(sort, sort_map, 'price_asc')).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    hotels = pagination.items
 
     # Attach price-band flags to each hotel for UI badges
     price_flags = {}
@@ -75,6 +83,7 @@ def index():
     return render_template(
         'hotels/index.html',
         hotels=hotels,
+        pagination=pagination,
         active_type=hotel_type,
         active_district=district,
         active_budget=budget,
@@ -109,7 +118,12 @@ def detail(hotel_id):
     # Price fairness check
     price_flag = check_price('hotel', hotel.district, float(hotel.price_min or 0))
     # Reviews
-    reviews = Review.query.filter_by(target_type='hotel', target_id=hotel.id).order_by(Review.created_at.desc()).all()
+    reviews = (
+        Review.query.options(joinedload(Review.user))
+        .filter_by(target_type='hotel', target_id=hotel.id)
+        .order_by(Review.created_at.desc())
+        .all()
+    )
     return render_template(
         'hotels/detail.html',
         hotel=hotel,

@@ -7,6 +7,7 @@ from app.services.best_time import compute_best_time
 
 from app.extensions import db
 from app.district_cards import get_district_search_terms
+from app.pagination import clamp_pagination
 
 DISTRICTS_DATA = {
     'almora': {
@@ -113,7 +114,15 @@ def index():
         query = query.filter_by(category=category)
     if q:
         query = query.filter((Destination.name.ilike(f'%{q}%')) | (Destination.description.ilike(f'%{q}%')) | (Destination.district.ilike(f'%{q}%')))
-    destinations = query.order_by(Destination.featured.desc()).all()
+    page, per_page = clamp_pagination(
+        request.args.get('page', 1, type=int),
+        request.args.get('per_page', type=int),
+        default_per_page=24,
+    )
+    pagination = query.order_by(Destination.featured.desc(), Destination.id.asc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    destinations = pagination.items
 
     # Compute crowd scores for all destinations
     crowd_scores = {}
@@ -131,6 +140,7 @@ def index():
     return render_template(
         'destinations/index.html',
         destinations=destinations,
+        pagination=pagination,
         active_region=region,
         active_category=category,
         districts=DISTRICTS_DATA,
