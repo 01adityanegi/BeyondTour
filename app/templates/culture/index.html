@@ -221,8 +221,8 @@
         </div>
       </div>
 
-      <!-- MAP CONTAINER: Authentic Interactive Google Map of Uttarakhand -->
-      <div class="relative w-full rounded-2xl border border-stone/70 overflow-hidden shadow-xl bg-charcoal">
+      <!-- MAP CONTAINER: Real Interactive Leaflet Map of Uttarakhand -->
+      <div class="relative w-full rounded-2xl border border-stone/70 overflow-hidden shadow-xl bg-ivory">
         
         <!-- Floating Glassmorphism Map Control Toolbar -->
         <div class="absolute top-3 left-3 right-3 sm:right-auto z-[400] flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-charcoal/85 backdrop-blur-md border border-white/20 text-white shadow-2xl text-xs">
@@ -230,28 +230,28 @@
           <!-- Layer Switcher -->
           <div class="flex items-center bg-white/10 rounded-lg p-0.5">
             <button type="button"
-                    @click="switchMapLayer('terrain')"
-                    :class="activeTileLayerKey === 'terrain' ? 'bg-terracotta text-white shadow-sm font-bold' : 'text-white/80 hover:text-white'"
+                    @click="switchMapLayer('street')"
+                    :class="activeTileLayerKey === 'street' ? 'bg-terracotta text-white shadow-sm font-bold' : 'text-white/80 hover:text-white'"
+                    class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5">
+              <i data-lucide="map" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Street Map</span>
+              <span class="sm:hidden">Street</span>
+            </button>
+            <button type="button"
+                    @click="switchMapLayer('topo')"
+                    :class="activeTileLayerKey === 'topo' ? 'bg-terracotta text-white shadow-sm font-bold' : 'text-white/80 hover:text-white'"
                     class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5">
               <i data-lucide="mountain" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">Google Terrain</span>
-              <span class="sm:hidden">Terrain</span>
+              <span class="hidden sm:inline">Topo Map</span>
+              <span class="sm:hidden">Topo</span>
             </button>
             <button type="button"
                     @click="switchMapLayer('satellite')"
                     :class="activeTileLayerKey === 'satellite' ? 'bg-terracotta text-white shadow-sm font-bold' : 'text-white/80 hover:text-white'"
                     class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5">
               <i data-lucide="globe" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">Google Satellite</span>
+              <span class="hidden sm:inline">Satellite</span>
               <span class="sm:hidden">Satellite</span>
-            </button>
-            <button type="button"
-                    @click="switchMapLayer('road')"
-                    :class="activeTileLayerKey === 'road' ? 'bg-terracotta text-white shadow-sm font-bold' : 'text-white/80 hover:text-white'"
-                    class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5">
-              <i data-lucide="map" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">Google Roads</span>
-              <span class="sm:hidden">Roads</span>
             </button>
           </div>
 
@@ -552,6 +552,81 @@
         </p>
       </div>
 
+      <!-- Interactive 2027 Upcoming Events & Host-Submitted Festivals Calendar -->
+      <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-4 sm:p-6 mb-10">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-terracotta/10 text-terracotta text-[10px] font-bold uppercase tracking-wider mb-1">
+              <span>Live 2027 Calendar · Includes Guide, Local Business &amp; Homestay Events</span>
+            </div>
+            <h3 class="font-serif text-lg sm:text-xl font-bold text-charcoal">2027 Upcoming Festivals &amp; Events Calendar</h3>
+            <p class="text-xs text-charcoal/60">Tap any highlighted date to preview upcoming festivals and community-added celebrations.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <template x-for="qm in upcomingQuickMonths" :key="'upm-' + qm.m">
+              <button type="button" @click="upcomingCalMonth = qm.m"
+                      :class="upcomingCalMonth === qm.m ? 'bg-pine text-white font-bold' : 'bg-ivory text-charcoal/70 hover:text-charcoal border border-stone/50'"
+                      class="px-2.5 py-1 rounded-lg text-[11px] transition-colors cursor-pointer"
+                      x-text="qm.label"></button>
+            </template>
+            <div class="flex items-center gap-1 ml-auto sm:ml-2">
+              <button type="button" @click="prevUpcomingMonth()" class="px-2.5 py-1 rounded-lg border border-stone/60 text-xs cursor-pointer">&larr;</button>
+              <span class="text-xs font-bold text-terracotta min-w-[115px] text-center" x-text="upcomingMonthLabel()"></span>
+              <button type="button" @click="nextUpcomingMonth()" class="px-2.5 py-1 rounded-lg border border-stone/60 text-xs cursor-pointer">&rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-[11px] font-bold text-charcoal/50 uppercase mb-1.5">
+          <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+          <template x-for="(cell, idx) in upcomingCalendarCells()" :key="'upc-' + idx">
+            <div>
+              <template x-if="cell.empty"><div class="h-11 sm:h-14"></div></template>
+              <template x-if="!cell.empty">
+                <button type="button"
+                        @click="upcomingSelectedIso = cell.iso"
+                        :class="upcomingSelectedIso === cell.iso
+                          ? 'bg-terracotta text-white border-terracotta shadow-sm'
+                          : (cell.events.length ? 'bg-pine/15 text-pine border-pine/40 font-bold hover:bg-pine/25' : 'bg-ivory/60 text-charcoal/70 border-stone/40 hover:bg-ivory')"
+                        class="w-full h-11 sm:h-14 rounded-xl border p-1 flex flex-col items-center justify-center transition-colors cursor-pointer">
+                  <span class="text-xs font-bold leading-none" x-text="cell.day"></span>
+                  <span x-show="cell.events.length" class="mt-1 w-1.5 h-1.5 rounded-full"
+                        :class="upcomingSelectedIso === cell.iso ? 'bg-white' : 'bg-terracotta'"></span>
+                </button>
+              </template>
+            </div>
+          </template>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-stone/40 flex flex-col gap-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-charcoal" x-text="upcomingSelectedIso"></span>
+            <span class="text-[11px] text-charcoal/55" x-show="selectedUpcomingCalendarEvents().length === 0">No upcoming festival scheduled on this date.</span>
+          </div>
+          <template x-if="selectedUpcomingCalendarEvents().length > 0">
+            <div class="space-y-1.5">
+              <template x-for="ev in selectedUpcomingCalendarEvents()" :key="'upev-' + ev.id">
+                <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-ivory border border-stone/50">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full bg-terracotta/15 text-terracotta text-[10px] font-bold">Upcoming</span>
+                    <template x-if="ev.is_guide_curated">
+                      <span class="px-2 py-0.5 rounded-full bg-pine/15 text-pine text-[10px] font-bold" x-text="'Host / Guide: ' + (ev.guide_name || 'Local Partner')"></span>
+                    </template>
+                    <strong class="text-charcoal" x-text="ev.title"></strong>
+                    <span class="text-charcoal/60" x-text="'· ' + ev.location"></span>
+                  </div>
+                  <button type="button" @click="openModal(ev)" class="text-xs font-bold text-terracotta hover:underline cursor-pointer">
+                    View Details →
+                  </button>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         
         <template x-for="fest in upcomingFestivals" :key="'up-' + fest.id">
@@ -827,6 +902,81 @@
           <a href="#nanda-raj-jat-section" class="text-xs font-bold text-terracotta hover:underline self-start sm:self-center">
             View 2026 Raj Jat Archive ↓
           </a>
+        </div>
+      </div>
+
+      <!-- Interactive 2027 Upcoming Events & Host-Submitted Festivals Calendar -->
+      <div class="bg-surface rounded-3xl border border-stone/60 shadow-card p-4 sm:p-6 mb-10">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-terracotta/10 text-terracotta text-[10px] font-bold uppercase tracking-wider mb-1">
+              <span>Live 2027 Calendar · Includes Guide, Local Business &amp; Homestay Events</span>
+            </div>
+            <h3 class="font-serif text-lg sm:text-xl font-bold text-charcoal">2027 Upcoming Festivals &amp; Events Calendar</h3>
+            <p class="text-xs text-charcoal/60">Tap any highlighted date to preview upcoming festivals and community-added celebrations.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <template x-for="qm in upcomingQuickMonths" :key="'upm-' + qm.m">
+              <button type="button" @click="upcomingCalMonth = qm.m"
+                      :class="upcomingCalMonth === qm.m ? 'bg-pine text-white font-bold' : 'bg-ivory text-charcoal/70 hover:text-charcoal border border-stone/50'"
+                      class="px-2.5 py-1 rounded-lg text-[11px] transition-colors cursor-pointer"
+                      x-text="qm.label"></button>
+            </template>
+            <div class="flex items-center gap-1 ml-auto sm:ml-2">
+              <button type="button" @click="prevUpcomingMonth()" class="px-2.5 py-1 rounded-lg border border-stone/60 text-xs cursor-pointer">&larr;</button>
+              <span class="text-xs font-bold text-terracotta min-w-[115px] text-center" x-text="upcomingMonthLabel()"></span>
+              <button type="button" @click="nextUpcomingMonth()" class="px-2.5 py-1 rounded-lg border border-stone/60 text-xs cursor-pointer">&rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-[11px] font-bold text-charcoal/50 uppercase mb-1.5">
+          <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+          <template x-for="(cell, idx) in upcomingCalendarCells()" :key="'upc-' + idx">
+            <div>
+              <template x-if="cell.empty"><div class="h-11 sm:h-14"></div></template>
+              <template x-if="!cell.empty">
+                <button type="button"
+                        @click="upcomingSelectedIso = cell.iso"
+                        :class="upcomingSelectedIso === cell.iso
+                          ? 'bg-terracotta text-white border-terracotta shadow-sm'
+                          : (cell.events.length ? 'bg-pine/15 text-pine border-pine/40 font-bold hover:bg-pine/25' : 'bg-ivory/60 text-charcoal/70 border-stone/40 hover:bg-ivory')"
+                        class="w-full h-11 sm:h-14 rounded-xl border p-1 flex flex-col items-center justify-center transition-colors cursor-pointer">
+                  <span class="text-xs font-bold leading-none" x-text="cell.day"></span>
+                  <span x-show="cell.events.length" class="mt-1 w-1.5 h-1.5 rounded-full"
+                        :class="upcomingSelectedIso === cell.iso ? 'bg-white' : 'bg-terracotta'"></span>
+                </button>
+              </template>
+            </div>
+          </template>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-stone/40 flex flex-col gap-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-charcoal" x-text="upcomingSelectedIso"></span>
+            <span class="text-[11px] text-charcoal/55" x-show="selectedUpcomingCalendarEvents().length === 0">No upcoming festival scheduled on this date.</span>
+          </div>
+          <template x-if="selectedUpcomingCalendarEvents().length > 0">
+            <div class="space-y-1.5">
+              <template x-for="ev in selectedUpcomingCalendarEvents()" :key="'upev-' + ev.id">
+                <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-ivory border border-stone/50">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full bg-terracotta/15 text-terracotta text-[10px] font-bold">Upcoming</span>
+                    <template x-if="ev.is_guide_curated">
+                      <span class="px-2 py-0.5 rounded-full bg-pine/15 text-pine text-[10px] font-bold" x-text="'Host / Guide: ' + (ev.guide_name || 'Local Partner')"></span>
+                    </template>
+                    <strong class="text-charcoal" x-text="ev.title"></strong>
+                    <span class="text-charcoal/60" x-text="'· ' + ev.location"></span>
+                  </div>
+                  <button type="button" @click="openModal(ev)" class="text-xs font-bold text-terracotta hover:underline cursor-pointer">
+                    View Details →
+                  </button>
+                </div>
+              </template>
+            </div>
+          </template>
         </div>
       </div>
 

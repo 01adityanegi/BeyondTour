@@ -41,14 +41,30 @@ function initLivingCultureDirectory() {
     mapFilterMode: 'all',
     searchQuery: cfg.searchQuery || urlParams.get('q') || '',
 
-    // Google Map & Leaflet state
+    // Leaflet Real Map state
     mapInstance: null,
     tileLayers: {},
-    activeTileLayerKey: 'terrain',
+    activeTileLayerKey: 'street',
     mapMarkers: {},
     trailPolyline: null,
     trailGlow: null,
     peaksGroup: null,
+
+    // 2027 Upcoming Events Calendar state
+    upcomingCalYear: 2027,
+    upcomingCalMonth: 0, // January 2027
+    upcomingSelectedIso: '2027-01-14',
+    upcomingQuickMonths: [
+      { label: 'Jan', m: 0 },
+      { label: 'Feb', m: 1 },
+      { label: 'Mar', m: 2 },
+      { label: 'Apr', m: 3 },
+      { label: 'Jul', m: 6 },
+      { label: 'Aug', m: 7 },
+      { label: 'Oct', m: 9 },
+      { label: 'Nov', m: 10 },
+      { label: 'Dec', m: 11 }
+    ],
 
     // Yatra stage selection state
     activeYatraStageNumber: (nandaYatraData.live_yatra_status && nandaYatraData.live_yatra_status.active_stage_number) || 18,
@@ -121,36 +137,30 @@ function initLivingCultureDirectory() {
       });
       this.mapInstance = map;
 
-      // Google Maps Tile Layers
+      // Real Interactive Map Tile Layers (OpenStreetMap, OpenTopoMap, Esri Satellite)
       this.tileLayers = {
-        terrain: L.tileLayer('https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}', {
-          subdomains: ['0', '1', '2', '3'],
-          attribution: 'Map data &copy; Google Maps',
+        street: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 18
         }),
-        satellite: L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-          subdomains: ['0', '1', '2', '3'],
-          attribution: 'Imagery &copy; Google Maps',
-          maxZoom: 18
+        topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenTopoMap (CC-BY-SA)',
+          maxZoom: 17
         }),
-        road: L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-          subdomains: ['0', '1', '2', '3'],
-          attribution: 'Map data &copy; Google Maps',
+        satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
           maxZoom: 18
         })
       };
 
-      // Add default Google Terrain Layer with OpenStreetMap fallback on tile error
-      const osmFallback = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 18
-      });
+      // Fallback to OpenStreetMap if an alternate tile layer fails
       let fallbackApplied = false;
-      Object.values(this.tileLayers).forEach((layer) => {
+      Object.entries(this.tileLayers).forEach(([key, layer]) => {
+        if (key === 'street') return;
         layer.on('tileerror', () => {
-          if (!fallbackApplied && this.mapInstance && !this.mapInstance.hasLayer(osmFallback)) {
+          if (!fallbackApplied && this.mapInstance && !this.mapInstance.hasLayer(this.tileLayers.street)) {
             fallbackApplied = true;
-            osmFallback.addTo(this.mapInstance);
+            this.tileLayers.street.addTo(this.mapInstance);
           }
         });
       });
@@ -576,6 +586,95 @@ function initLivingCultureDirectory() {
 
     get upcomingFestivals() {
       return this.filteredFestivals.filter(f => (f.event_status || 'upcoming') !== 'previous');
+    },
+
+    get upcomingEventsByDate() {
+      const byDate = {};
+      const monthNames = {
+        january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3,
+        april: 4, apr: 4, may: 5, june: 6, jun: 6, july: 7, jul: 7,
+        august: 8, aug: 8, september: 9, sep: 9, sept: 9,
+        october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12
+      };
+      const addEvent = (iso, fest) => {
+        if (!byDate[iso]) byDate[iso] = [];
+        if (!byDate[iso].some(x => x.id === fest.id)) byDate[iso].push(fest);
+      };
+
+      this.upcomingFestivals.forEach((fest) => {
+        const raw = `${fest.event_date || ''} ${fest.date_display || ''} ${fest.when_celebrated || ''}`;
+        // Match ISO format YYYY-MM-DD
+        const isoMatch = raw.match(/(202[6-9])-(\d{2})-(\d{2})/);
+        if (isoMatch) {
+          addEvent(`${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`, fest);
+          return;
+        }
+        // Match range like "15 – 22 January 2027" or "1 – 7 March"
+        const rangeMatch = raw.match(/(\d{1,2})\s*[–\-to]+\s*(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s*(202[6-9])?/i);
+        if (rangeMatch) {
+          const d1 = parseInt(rangeMatch[1], 10);
+          const d2 = parseInt(rangeMatch[2], 10);
+          const m = monthNames[rangeMatch[3].toLowerCase()];
+          const yr = rangeMatch[4] ? parseInt(rangeMatch[4], 10) : 2027;
+          if (yr === 2027 && m) {
+            for (let d = d1; d <= Math.min(d2, 31); d++) {
+              addEvent(`2027-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, fest);
+            }
+            return;
+          }
+          if (yr === 2026) return;
+        }
+        // Match single date like "16 July 2027" or "14 March" or "March 14"
+        const singleMatch = raw.match(/(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s*(202[6-9])?/i)
+          || raw.match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(202[6-9]))?/i);
+        if (singleMatch) {
+          const isMonthFirst = isNaN(parseInt(singleMatch[1], 10));
+          const day = parseInt(isMonthFirst ? singleMatch[2] : singleMatch[1], 10);
+          const mStr = (isMonthFirst ? singleMatch[1] : singleMatch[2]).toLowerCase();
+          const m = monthNames[mStr];
+          const yr = singleMatch[3] ? parseInt(singleMatch[3], 10) : 2027;
+          if (yr === 2027 && m && day >= 1 && day <= 31) {
+            addEvent(`2027-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`, fest);
+            return;
+          }
+          if (yr === 2026) return;
+        }
+        // Fallback: if guide/business/homestay added a festival with only a month, place it on the 1st of that month in 2027
+        const fallbackMonth = fest.month_number || monthNames[(fest.month_name || fest.season_name || '').toLowerCase()];
+        if (fallbackMonth) {
+          addEvent(`2027-${String(fallbackMonth).padStart(2, '0')}-01`, fest);
+        }
+      });
+      return byDate;
+    },
+
+    upcomingMonthLabel() {
+      return new Date(this.upcomingCalYear, this.upcomingCalMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    },
+
+    prevUpcomingMonth() {
+      if (this.upcomingCalMonth > 0) this.upcomingCalMonth--;
+    },
+
+    nextUpcomingMonth() {
+      if (this.upcomingCalMonth < 11) this.upcomingCalMonth++;
+    },
+
+    upcomingCalendarCells() {
+      const first = new Date(this.upcomingCalYear, this.upcomingCalMonth, 1).getDay();
+      const total = new Date(this.upcomingCalYear, this.upcomingCalMonth + 1, 0).getDate();
+      const byDate = this.upcomingEventsByDate;
+      const out = [];
+      for (let i = 0; i < first; i++) out.push({ empty: true, events: [] });
+      for (let d = 1; d <= total; d++) {
+        const iso = `${this.upcomingCalYear}-${String(this.upcomingCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        out.push({ empty: false, day: d, iso, events: byDate[iso] || [] });
+      }
+      return out;
+    },
+
+    selectedUpcomingCalendarEvents() {
+      return this.upcomingEventsByDate[this.upcomingSelectedIso] || [];
     },
 
     get previousFestivals() {
