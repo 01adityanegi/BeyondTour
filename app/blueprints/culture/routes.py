@@ -2,7 +2,7 @@ import json
 from flask import render_template, request, abort
 from app.extensions import db
 from app.blueprints.culture import bp
-from app.models import CultureEntry, FoodItem, Hotel
+from app.models import CultureEntry, FoodItem, Hotel, Guide, TaxiDriver, LocalBusiness
 from app.blueprints.culture.kumaon_festivals import get_kumaon_festivals, get_kumaon_festival_by_slug
 from app.blueprints.culture.festival_data import (
     get_all_festivals,
@@ -216,6 +216,54 @@ def festival_by_slug(slug):
     if not hotels:
         hotels = Hotel.query.limit(4).all()
 
+    # Connected Local Guides
+    guides = Guide.query.filter(
+        Guide.status.in_(['approved', 'live']),
+        db.or_(
+            Guide.district.ilike(f'%{district_search}%'),
+            Guide.districts_served.ilike(f'%{district_search}%')
+        )
+    ).limit(3).all()
+    if not guides:
+        guides = Guide.query.filter(
+            Guide.status.in_(['approved', 'live']),
+            Guide.region.ilike(f'%{region}%')
+        ).limit(3).all()
+    if not guides:
+        guides = Guide.query.filter(Guide.status.in_(['approved', 'live'])).limit(3).all()
+
+    # Connected Local Businesses & Craft Studios
+    local_businesses = LocalBusiness.query.filter(
+        LocalBusiness.status.in_(['approved', 'live']),
+        db.or_(
+            LocalBusiness.district.ilike(f'%{district_search}%'),
+            LocalBusiness.address.ilike(f'%{district_search}%')
+        )
+    ).limit(3).all()
+    if not local_businesses:
+        local_businesses = LocalBusiness.query.filter(
+            LocalBusiness.status.in_(['approved', 'live']),
+            LocalBusiness.region.ilike(f'%{region}%')
+        ).limit(3).all()
+    if not local_businesses:
+        local_businesses = LocalBusiness.query.filter(LocalBusiness.status.in_(['approved', 'live'])).limit(3).all()
+
+    # Connected Taxis & Mountain Transport
+    taxis = TaxiDriver.query.filter(
+        TaxiDriver.status.in_(['approved', 'live']),
+        db.or_(
+            TaxiDriver.district.ilike(f'%{district_search}%'),
+            TaxiDriver.routes_covered.ilike(f'%{district_search}%')
+        )
+    ).limit(3).all()
+    if not taxis:
+        taxis = TaxiDriver.query.filter(
+            TaxiDriver.status.in_(['approved', 'live']),
+            TaxiDriver.region.ilike(f'%{region}%')
+        ).limit(3).all()
+    if not taxis:
+        taxis = TaxiDriver.query.filter(TaxiDriver.status.in_(['approved', 'live'])).limit(3).all()
+
     # Related festivals from dataset
     all_fests = get_all_festivals()
     related = [
@@ -233,6 +281,9 @@ def festival_by_slug(slug):
         festival=target_festival,
         kumaon_data=kumaon_data,
         hotels=hotels,
+        guides=guides,
+        local_businesses=local_businesses,
+        taxis=taxis,
         district_search=district_search,
         related_festivals=related,
         title=f"{target_festival.get('title', 'Festival')} — Beyond Tour"

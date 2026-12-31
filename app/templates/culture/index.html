@@ -690,30 +690,30 @@
                       x-text="fest.date_display"></span>
               </div>
 
-              <h3 class="font-serif text-2xl font-bold text-charcoal group-hover:text-terracotta transition-colors mb-1 leading-snug cursor-pointer"
+              <h3 class="font-serif text-xl font-bold text-charcoal group-hover:text-terracotta transition-colors mb-1 leading-snug cursor-pointer line-clamp-2"
                   @click="openModal(fest)"
                   x-text="fest.title"></h3>
 
-              <p class="text-xs text-charcoal/60 font-medium italic mb-3"
+              <p class="text-xs text-charcoal/60 font-medium italic mb-3 line-clamp-1"
                  x-text="fest.subtitle"></p>
 
-              <div class="mb-4 p-2.5 rounded-xl bg-ivory border border-stone/50 flex items-start gap-2 text-[11px] text-charcoal/70">
-                <i data-lucide="info" class="w-3.5 h-3.5 text-terracotta flex-shrink-0 mt-0.5"></i>
-                <span class="leading-tight font-light" x-text="fest.date_note"></span>
+              <div class="mb-3 p-2.5 rounded-xl bg-ivory border border-stone/50 flex items-center gap-2 text-[11px] text-charcoal/70">
+                <i data-lucide="info" class="w-3.5 h-3.5 text-terracotta flex-shrink-0"></i>
+                <span class="leading-tight font-light line-clamp-1" x-text="fest.date_note"></span>
               </div>
 
-              <p class="text-xs sm:text-sm text-charcoal/80 leading-relaxed font-light mb-5 flex-1"
+              <p class="text-xs sm:text-sm text-charcoal/80 leading-relaxed font-light mb-4 line-clamp-3 flex-1"
                  x-text="fest.short_story"></p>
 
-              <div class="pt-3 border-t border-stone/30 mb-5">
+              <div class="pt-3 border-t border-stone/30 mb-4">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-charcoal/50 block mb-2">
                   What Tourists Experience
                 </span>
                 <div class="flex flex-wrap gap-1.5">
                   <template x-for="exp in fest.visitor_experience.slice(0, 3)" :key="exp">
-                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-[11px] font-medium text-charcoal/80">
-                      <span class="w-1 h-1 rounded-full bg-terracotta"></span>
-                      <span x-text="exp"></span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ivory border border-stone/60 text-[11px] font-medium text-charcoal/80 max-w-full">
+                      <span class="w-1 h-1 rounded-full bg-terracotta flex-shrink-0"></span>
+                      <span class="truncate max-w-[210px]" x-text="exp"></span>
                     </span>
                   </template>
                   <span x-show="fest.visitor_experience.length > 3"
