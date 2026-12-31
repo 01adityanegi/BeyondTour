@@ -117,7 +117,8 @@ def index():
 
     living_culture = get_living_culture()
     traditional_arts = get_traditional_arts()
-    map_locations = get_map_locations()
+    yatra_pin_ids = {'nauti', 'wan-village', 'homkund'}
+    map_locations = [loc for loc in get_map_locations() if loc.get('id') not in yatra_pin_ids]
     nanda_yatra = get_nanda_raj_jat_yatra()
 
     # Legacy database festivals for directory reference

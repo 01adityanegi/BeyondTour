@@ -138,7 +138,7 @@
             Uttarakhand Sacred Heritage & Cultural Map
           </h3>
           <p class="text-xs text-charcoal/65 mt-0.5 max-w-xl">
-            Click pins across Garhwal and Kumaon to explore sacred fairs, melas, and the 280-km Nanda Devi Raj Jat pilgrimage trail.
+            Click pins across Garhwal and Kumaon to explore regional festivals, melas, cultural hubs, and local events.
           </p>
         </div>
 
@@ -149,7 +149,7 @@
                     @click="mapFilterMode = 'all'"
                     :class="mapFilterMode === 'all' ? 'bg-terracotta text-white shadow-xs' : 'text-charcoal/70 hover:text-charcoal'"
                     class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all whitespace-nowrap">
-              All Highlights (14)
+              All Highlights (<span x-text="mapLocations.length"></span>)
             </button>
             <button type="button"
                     @click="mapFilterMode = 'festivals'"
@@ -159,11 +159,11 @@
               <span>Festivals &amp; Melas</span>
             </button>
             <button type="button"
-                    @click="mapFilterMode = 'pilgrimage'"
-                    :class="mapFilterMode === 'pilgrimage' ? 'bg-pine text-white shadow-xs' : 'text-charcoal/70 hover:text-charcoal'"
+                    @click="mapFilterMode = 'culture'"
+                    :class="mapFilterMode === 'culture' ? 'bg-pine text-white shadow-xs' : 'text-charcoal/70 hover:text-charcoal'"
                     class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap">
-              <i data-lucide="archive" class="w-3 h-3"></i>
-              <span>2026 Yatra (Archive)</span>
+              <i data-lucide="palette" class="w-3 h-3"></i>
+              <span>Culture &amp; Crafts</span>
             </button>
           </div>
 
@@ -257,15 +257,6 @@
 
           <div class="h-4 w-px bg-white/20 hidden sm:block"></div>
 
-          <!-- Trail Focus Action -->
-          <button type="button"
-                  @click="focusRajJatTrail()"
-                  class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500 hover:text-charcoal font-semibold transition-all flex items-center gap-1.5">
-            <i data-lucide="footprints" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">2026 Yatra Trail (Archive)</span>
-            <span class="sm:hidden">2026 Trail</span>
-          </button>
-
           <!-- Reset View -->
           <button type="button"
                   @click="resetMapView()"
@@ -288,14 +279,6 @@
           <div class="flex items-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-full bg-[#c1622d] border border-amber-200"></span>
             <span class="text-white/90 font-medium">Kumaon Hub</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-amber-300"></span>
-            <span class="text-amber-200 font-semibold">2026 Yatra (Ended)</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="w-4 h-1 border-t-2 border-dashed border-amber-400"></span>
-            <span class="text-amber-300 font-medium">Archived Trail</span>
           </div>
           <div class="flex items-center gap-1">
             <span class="text-amber-300 text-[10px]">▲</span>

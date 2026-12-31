@@ -1,5 +1,5 @@
-// BeyondTour Himalayan Offline & 2G Resilient Service Worker v5
-const CACHE_NAME = 'beyondtour-v5';
+// BeyondTour Himalayan Offline & 2G Resilient Service Worker v6
+const CACHE_NAME = 'beyondtour-v6';
 const OFFLINE_URL = '/offline';
 
 const PRIVATE_PATH_PREFIXES = [
@@ -120,6 +120,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Never intercept cross-origin requests (e.g. OpenStreetMap/Topo/Satellite map tiles)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
   // Never cache private/authenticated routes in Service Worker
   if (isPrivatePath(url.pathname)) {
     event.respondWith(
@@ -193,12 +198,8 @@ self.addEventListener('fetch', (event) => {
           });
         }
         return networkResponse;
-      }).catch(async () => {
-        // If image request fails offline, serve fallback hero image if available
-        if (req.destination === 'image') {
-          const fallbackImg = await caches.match('/static/images/coverpic/kumaon.png');
-          if (fallbackImg) return fallbackImg;
-        }
+      }).catch(() => {
+        return new Response('', { status: 404, statusText: 'Offline' });
       });
     })
   );

@@ -198,66 +198,7 @@ function initLivingCultureDirectory() {
       });
       this.peaksGroup.addTo(map);
 
-      // 280-km Sacred Nanda Devi Raj Jat Yatra Trail
-      const trailWaypoints = [
-        [30.2520, 79.2310], // Stage 1: Nauti Village
-        [30.2300, 79.2800], // Stage 2: Idabhadani
-        [30.2100, 79.3100], // Stage 3: Chandpur Garhi
-        [30.1500, 79.3900], // Stage 4: Kulsari
-        [30.1100, 79.4500], // Stage 5: Chepdyun
-        [30.0700, 79.5200], // Stage 6: Nandkeshari (Kumaon/Garhwal union)
-        [30.0900, 79.5700], // Stage 7: Faldiya Gaon
-        [30.1100, 79.6000], // Stage 8: Mundoli
-        [30.1347, 79.6231], // Stage 9: Wan Village
-        [30.1700, 79.6500], // Stage 10: Gairoli Patal
-        [30.1982, 79.6823], // Stage 11: Bedni Bugyal
-        [30.2200, 79.7000], // Stage 12: Pather Nachauni
-        [30.2450, 79.7150], // Stage 13: Baguabasa
-        [30.2644, 79.7322], // Stage 14: Roopkund
-        [30.2720, 79.7450], // Stage 15: Jurangali Pass (4,850m)
-        [30.2750, 79.7520], // Stage 16: Shila Samudra
-        [30.2770, 79.7570], // Stage 17: Chandaniya Ghat
-        [30.2790, 79.7620]  // Stage 18: Homkund (Final Destination)
-      ];
-
-      // Outer glow line (subtler since 2026 yatra concluded)
-      this.trailGlow = L.polyline(trailWaypoints, {
-        color: '#f59e0b',
-        weight: 6,
-        opacity: 0.2,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(map);
-
-      // Main dashed trail
-      this.trailPolyline = L.polyline(trailWaypoints, {
-        color: '#b45309',
-        weight: 3,
-        opacity: 0.45,
-        dashArray: '6, 8',
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(map);
-
-      this.trailPolyline.bindPopup(`
-        <div class="p-3.5 text-xs max-w-xs">
-          <div class="flex items-center gap-1.5 text-amber-400 font-bold uppercase tracking-wider text-[10px]">
-            <span>2026 Pilgrimage Concluded · Next: 2038</span>
-          </div>
-          <div class="text-sm font-serif font-bold text-white mt-1">Shri Nanda Devi Raj Jat Trail (280 km)</div>
-          <p class="text-white/85 text-[11px] mt-1.5 leading-relaxed">
-            Completed 5–23 Sep 2026 across 18 sacred stages from Nauti village to Homkund Lake.
-          </p>
-          <div class="mt-3 pt-2 border-t border-white/15 flex items-center justify-between">
-            <span class="text-[10px] text-amber-300 font-semibold">18 Completed Stages</span>
-            <a href="#nanda-raj-jat-section" class="px-2.5 py-1 rounded-lg bg-amber-500 text-charcoal font-bold text-[10px] hover:bg-amber-400 transition-colors">
-              Completed Archive ↓
-            </a>
-          </div>
-        </div>
-      `);
-
-      // Create Cultural Markers
+      // Create Cultural Markers (Normal Festivals, Culture & Events)
       this.createCulturalMarkers();
 
       // Bridge popup actions to Alpine directory
@@ -697,8 +638,8 @@ function initLivingCultureDirectory() {
       if (this.mapFilterMode === 'festivals') {
         return this.mapLocations.filter(l => l.type === 'festival' || l.type === 'both');
       }
-      if (this.mapFilterMode === 'pilgrimage') {
-        return this.mapLocations.filter(l => l.id === 'nauti' || l.id === 'wan-village' || l.id === 'homkund' || (l.festivals && l.festivals.some(f => f.toLowerCase().includes('yatra') || f.toLowerCase().includes('raj jat'))));
+      if (this.mapFilterMode === 'culture') {
+        return this.mapLocations.filter(l => l.type === 'craft' || l.type === 'both');
       }
       return this.mapLocations;
     },
