@@ -33,12 +33,12 @@
   <!-- Compiled Minified Tailwind CSS (Content-Hashed for CDN) -->
   <link rel="stylesheet" href="{{ asset_url('css/tailwind.min.css') }}">
 
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Alpine.js -->
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-  <!-- HTMX -->
-  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+  <!-- Lucide Icons (Local Vendor) -->
+  <script src="{{ url_for('static', filename='vendor/lucide.min.js') }}"></script>
+  <!-- Alpine.js (Local Vendor) -->
+  <script defer src="{{ url_for('static', filename='vendor/alpine.min.js') }}"></script>
+  <!-- HTMX (Local Vendor) -->
+  <script src="{{ url_for('static', filename='vendor/htmx.min.js') }}"></script>
 
   <!-- Global Custom Stylesheet -->
   <style>[x-cloak] { display: none !important; }</style>

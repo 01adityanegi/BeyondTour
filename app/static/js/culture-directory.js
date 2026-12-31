@@ -140,7 +140,20 @@ function initLivingCultureDirectory() {
         })
       };
 
-      // Add default Google Terrain Layer
+      // Add default Google Terrain Layer with OpenStreetMap fallback on tile error
+      const osmFallback = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18
+      });
+      let fallbackApplied = false;
+      Object.values(this.tileLayers).forEach((layer) => {
+        layer.on('tileerror', () => {
+          if (!fallbackApplied && this.mapInstance && !this.mapInstance.hasLayer(osmFallback)) {
+            fallbackApplied = true;
+            osmFallback.addTo(this.mapInstance);
+          }
+        });
+      });
       this.tileLayers[this.activeTileLayerKey].addTo(map);
 
       // High Himalayan Snow Peaks

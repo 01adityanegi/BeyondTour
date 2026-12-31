@@ -3,10 +3,10 @@
 {% block meta_description %}Discover lesser-known regional festivals, traditional Himalayan fairs, sacred folk dances, and living cultural heritage across Kumaon and Garhwal, Uttarakhand.{% endblock %}
 
 {% block content %}
-<!-- Leaflet & Google Maps Assets -->
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<!-- Leaflet & Google Maps Assets (Local Vendor) -->
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/culture.css') }}">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
 
 <!-- Embedded Dataset for Alpine.js Instant Reactive Filtering -->
 <script id="featured-festivals-data" type="application/json">
@@ -905,14 +905,13 @@
           </article>
         </template>
       </div>
-    </section>
 
-         SHRI NANDA DEVI RAJ JAT YATRA: THE HIMALAYAN MAHAKUMBH
-         "in culture add festivals , mele, or events ... and in add the nanada raj jaat yatra with updats where yatra reach , the last loaction and story"
+    <!-- ============================================================
+         SHRI NANDA DEVI RAJ JAT YATRA: 2026 COMPLETED ARCHIVE
          ============================================================ -->
-    <section id="nanda-raj-jat-section"
-             aria-label="Shri Nanda Devi Raj Jat Yatra — The Himalayan Mahakumbh"
-             class="mb-20 pt-4">
+    <div id="nanda-raj-jat-section"
+         aria-label="Shri Nanda Devi Raj Jat Yatra — The Himalayan Mahakumbh (Completed 2026 Archive)"
+         class="mt-14 pt-10 border-t border-stone/50">
 
       <!-- Section Hero Header -->
       <div class="relative rounded-3xl overflow-hidden shadow-2xl border border-stone/60 bg-charcoal text-white mb-10">
@@ -1266,6 +1265,7 @@
         </a>
       </div>
 
+    </div>
     </section>
 
 
