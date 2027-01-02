@@ -537,6 +537,12 @@ class VerificationDocument(BaseModel):
     file_data = db.Column(db.LargeBinary)  # Stored in DB so Vercel serverless can always serve it
     status = db.Column(db.String(30), default='pending')  # pending | approved | rejected | reupload_requested
     rejection_reason = db.Column(db.Text)
+    ai_status = db.Column(db.String(30), default='pending')  # pending | valid | needs_review | invalid | unavailable
+    ai_confidence = db.Column(db.Integer)
+    ai_detected_type = db.Column(db.String(120))
+    ai_summary = db.Column(db.Text)
+    ai_issues = db.Column(db.Text)  # JSON-encoded list of issues flagged by AI
+    ai_checked_at = db.Column(db.DateTime, nullable=True)
     reviewed_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)

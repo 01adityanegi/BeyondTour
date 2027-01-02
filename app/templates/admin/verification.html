@@ -12,6 +12,8 @@
       activeDocIndex: 0,
       docZoom: 1,
       rejectReason: '',
+      aiChecking: false,
+      aiError: '',
       init() {
         const params = new URLSearchParams(window.location.search);
         const openType = params.get('open_type');
@@ -25,12 +27,60 @@
         this.activeItem = item;
         this.activeDocIndex = 0;
         this.docZoom = 1;
+        this.aiError = '';
         this.rejectReason = item.rejection_reason || '';
         this.drawerOpen = true;
       },
       currentDoc() {
         if (!this.activeItem || !this.activeItem.docs || !this.activeItem.docs.length) return null;
         return this.activeItem.docs[this.activeDocIndex] || this.activeItem.docs[0];
+      },
+      aiBadgeClass(status) {
+        if (status === 'valid') return 'bg-emerald-100 text-emerald-800';
+        if (status === 'invalid') return 'bg-red-100 text-red-700';
+        if (status === 'needs_review') return 'bg-amber-100 text-amber-800';
+        return 'bg-stone/40 text-charcoal/70';
+      },
+      aiBadgeLabel(doc) {
+        if (!doc) return 'No Doc';
+        const s = doc.ai_status || 'pending';
+        const pct = doc.ai_confidence !== null && doc.ai_confidence !== undefined && doc.ai_confidence > 0 ? ' (' + doc.ai_confidence + '%)' : '';
+        if (s === 'valid') return 'AI Valid' + pct;
+        if (s === 'invalid') return 'AI Flagged' + pct;
+        if (s === 'needs_review') return 'AI Review' + pct;
+        if (s === 'unavailable') return 'AI Offline';
+        return 'AI Pending';
+      },
+      async runAiCheck() {
+        const doc = this.currentDoc();
+        if (!doc || String(doc.id).startsWith('legacy-') || this.aiChecking) return;
+        this.aiChecking = true;
+        this.aiError = '';
+        try {
+          const resp = await fetch('/admin/verification/doc/' + doc.id + '/ai-check', {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRFToken': '{{ csrf_token() }}'
+            }
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            this.aiError = data.error || 'AI document check failed.';
+          } else {
+            doc.ai_status = data.ai_status;
+            doc.ai_confidence = data.ai_confidence;
+            doc.ai_detected_type = data.ai_detected_type;
+            doc.ai_summary = data.ai_summary;
+            doc.ai_issues = data.ai_issues || [];
+            doc.ai_checked_at = data.ai_checked_at;
+          }
+        } catch (err) {
+          this.aiError = 'Network error while running AI document check.';
+        } finally {
+          this.aiChecking = false;
+        }
       }
     };
   }
@@ -88,7 +138,14 @@
               <td class="px-4 py-3.5 uppercase font-semibold text-charcoal/70" x-text="item.provider_type.replace('_', ' ')"></td>
               <td class="px-4 py-3.5 text-charcoal/75" x-text="item.district || '—'"></td>
               <td class="px-4 py-3.5">
-                <span class="px-2 py-0.5 rounded-full bg-pine/10 text-pine font-bold" x-text="item.docs.length + ' file(s)'"></span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full bg-pine/10 text-pine font-bold" x-text="item.docs.length + ' file(s)'"></span>
+                  <template x-if="item.docs.length > 0">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                          :class="aiBadgeClass(item.docs[0].ai_status)"
+                          x-text="aiBadgeLabel(item.docs[0])"></span>
+                  </template>
+                </div>
               </td>
               <td class="px-4 py-3.5">
                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase"
@@ -179,6 +236,44 @@
             <p class="text-xs text-charcoal/55 py-6 text-center">No private documents uploaded yet for this listing.</p>
           </template>
         </div>
+
+        <!-- AI Document Verification Analysis -->
+        <template x-if="currentDoc()">
+          <div class="bg-ivory rounded-2xl border border-stone/60 p-4 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-charcoal">AI Document Check</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                      :class="aiBadgeClass(currentDoc().ai_status)"
+                      x-text="aiBadgeLabel(currentDoc())"></span>
+                <template x-if="currentDoc().ai_detected_type">
+                  <span class="px-2 py-0.5 rounded-md bg-surface border border-stone/50 text-[11px] font-semibold text-charcoal/80"
+                        x-text="currentDoc().ai_detected_type"></span>
+                </template>
+              </div>
+              <template x-if="!String(currentDoc().id).startsWith('legacy-')">
+                <button type="button" @click="runAiCheck()" :disabled="aiChecking"
+                        class="px-3 py-1 rounded-lg bg-pine hover:bg-charcoal disabled:opacity-50 text-white font-semibold cursor-pointer transition-colors">
+                  <span x-text="aiChecking ? 'Checking...' : 'Re-check with AI'"></span>
+                </button>
+              </template>
+            </div>
+            <p class="text-charcoal/80 leading-relaxed" x-text="currentDoc().ai_summary || 'AI verification has not been run on this document yet.'"></p>
+            <template x-if="currentDoc().ai_issues && currentDoc().ai_issues.length > 0">
+              <ul class="list-disc list-inside space-y-1 text-red-700 bg-red-50 border border-red-200 rounded-xl p-2.5">
+                <template x-for="(issue, idx) in currentDoc().ai_issues" :key="idx">
+                  <li x-text="issue"></li>
+                </template>
+              </ul>
+            </template>
+            <template x-if="aiError">
+              <p class="text-red-600 font-semibold" x-text="aiError"></p>
+            </template>
+            <template x-if="currentDoc().ai_checked_at">
+              <p class="text-[10px] text-charcoal/50" x-text="'Last checked: ' + currentDoc().ai_checked_at"></p>
+            </template>
+          </div>
+        </template>
 
         <!-- Admin Decision Forms -->
         <div class="space-y-3 pt-2 border-t border-stone/40 text-xs">

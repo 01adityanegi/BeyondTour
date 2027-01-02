@@ -45,7 +45,8 @@ def _complete_login(user, remember: bool = True, duration: timedelta | None = No
     return _post_login_redirect(user, next_page)
 from app.extensions import db, limiter
 from app.models import User, Guide, TaxiDriver, Hotel, LocalBusiness, VerificationDocument
-from app.doc_security import save_private_document
+from app.doc_security import get_private_doc_dir, save_private_document
+from app.services.doc_ai_verifier import apply_ai_check_to_doc, verify_document_with_ai
 from app.two_factor import (
     MANDATORY_2FA_ROLES,
     consume_recovery_code,
@@ -301,11 +302,46 @@ def _handle_signup(role_slug='traveler'):
             return redirect(url_for('auth.login'))
 
         doc_meta = None
-        if db_role in ('guide', 'taxi_driver', 'hotel_owner', 'local_business'):
+        ai_doc_result = None
+        _ROLE_DOC_MAP = {
+            'guide': ('guide', 'guide_license'),
+            'taxi_driver': ('taxi', 'taxi_permit_rc'),
+            'hotel_owner': ('hotel', 'homestay_reg'),
+            'local_business': ('local_business', 'business_reg'),
+        }
+        if db_role in _ROLE_DOC_MAP:
             doc_file = request.files.get('verification_doc')
             doc_meta, doc_err = save_private_document(doc_file)
             if doc_err:
                 flash(doc_err, 'danger')
+                return render_template(
+                    'auth/signup.html',
+                    title=f"{role_cfg['title']} — Beyond Tour",
+                    active_role=active_slug,
+                    role_cfg=role_cfg,
+                    signup_roles=SIGNUP_ROLES,
+                    prefill_name=name,
+                    prefill_email=email,
+                )
+            exp_ptype, exp_dtype = _ROLE_DOC_MAP[db_role]
+            ai_doc_result = verify_document_with_ai(
+                file_bytes=doc_meta.get('file_bytes') or b'',
+                mime_type=doc_meta['mime_type'],
+                provider_type=exp_ptype,
+                doc_type=exp_dtype,
+                applicant_name=name,
+            )
+            if ai_doc_result.get('ai_status') == 'invalid' and ai_doc_result.get('confidence', 0) >= 75:
+                try:
+                    orphan = os.path.join(get_private_doc_dir(), doc_meta['stored_filename'])
+                    if os.path.isfile(orphan):
+                        os.remove(orphan)
+                except OSError:
+                    pass
+                flash(
+                    f"Document check failed: {ai_doc_result.get('summary', 'Invalid document.')} Please upload a clear, valid verification document.",
+                    'danger',
+                )
                 return render_template(
                     'auth/signup.html',
                     title=f"{role_cfg['title']} — Beyond Tour",
@@ -427,6 +463,8 @@ def _handle_signup(role_slug='traveler'):
                 file_data=doc_meta.get('file_bytes'),
                 status='pending',
             )
+            if ai_doc_result:
+                apply_ai_check_to_doc(vdoc, ai_doc_result)
             db.session.add(vdoc)
 
         db.session.commit()

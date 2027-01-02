@@ -8,6 +8,7 @@ from flask_login import current_user
 from app.extensions import db, limiter
 from app.blueprints.admin import bp
 from app.doc_security import get_private_doc_dir, generate_signed_doc_token, verify_signed_doc_token
+from app.services.doc_ai_verifier import apply_ai_check_to_doc, verify_document_with_ai
 from app.models import (
     User, Destination, CultureEntry, FoodItem, Hotel, Guide, TaxiDriver, LocalBusiness,
     VerificationDocument, Notification, CommunityPost, Comment, AuditLog, SiteContent,
@@ -716,8 +717,13 @@ def _serialize_verification_item(provider_type, obj):
     docs = VerificationDocument.query.filter_by(
         provider_type=provider_type, target_id=obj.id
     ).order_by(VerificationDocument.created_at.desc()).all()
-    doc_payloads = [
-        {
+    doc_payloads = []
+    for d in docs:
+        try:
+            parsed_issues = json.loads(d.ai_issues) if d.ai_issues else []
+        except (TypeError, ValueError):
+            parsed_issues = []
+        doc_payloads.append({
             'id': d.id,
             'doc_type': d.doc_type,
             'original_filename': d.original_filename,
@@ -726,9 +732,13 @@ def _serialize_verification_item(provider_type, obj):
             'status': d.status,
             'signed_url': url_for('admin.view_private_doc', token=generate_signed_doc_token(d.id)),
             'created_at': d.created_at.strftime('%d %b %Y, %I:%M %p') if d.created_at else '',
-        }
-        for d in docs
-    ]
+            'ai_status': d.ai_status or 'pending',
+            'ai_confidence': d.ai_confidence,
+            'ai_detected_type': d.ai_detected_type or '',
+            'ai_summary': d.ai_summary or '',
+            'ai_issues': parsed_issues if isinstance(parsed_issues, list) else [],
+            'ai_checked_at': d.ai_checked_at.strftime('%d %b %Y, %I:%M %p') if d.ai_checked_at else '',
+        })
     legacy_doc_url = getattr(obj, 'id_document_url', '') or ''
     if not doc_payloads and legacy_doc_url:
         is_pdf = legacy_doc_url.lower().endswith('.pdf')
@@ -914,6 +924,58 @@ def view_private_doc(token):
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     resp.headers['Cache-Control'] = 'no-store'
     return resp
+
+
+@bp.route('/verification/doc/<int:doc_id>/ai-check', methods=['POST'])
+@limiter.limit("30 per minute")
+def ai_check_verification_doc(doc_id):
+    """Run or re-run AI document verification on a private VerificationDocument."""
+    doc = VerificationDocument.query.get_or_404(doc_id)
+    file_bytes = doc.file_data
+    if not file_bytes:
+        file_path = os.path.join(get_private_doc_dir(), doc.stored_filename)
+        if os.path.isfile(file_path):
+            with open(file_path, 'rb') as f:
+                file_bytes = f.read()
+
+    if not file_bytes:
+        if request.is_json or 'application/json' in (request.headers.get('Accept') or ''):
+            return jsonify({'error': 'Document file bytes not found.'}), 404
+        flash('Document file bytes not found.', 'danger')
+        return redirect(request.referrer or url_for('admin.verification'))
+
+    applicant = User.query.get(doc.user_id) if doc.user_id else None
+    result = verify_document_with_ai(
+        file_bytes=file_bytes,
+        mime_type=doc.mime_type,
+        provider_type=doc.provider_type,
+        doc_type=doc.doc_type,
+        applicant_name=applicant.name if applicant else '',
+    )
+    apply_ai_check_to_doc(doc, result)
+    log_audit(
+        'ai_doc_check',
+        doc.provider_type,
+        doc.target_id,
+        f"AI checked doc #{doc.id} ({doc.doc_type}): {result['ai_status']} ({result['confidence']}%)",
+        reason=result.get('summary'),
+    )
+    db.session.commit()
+
+    payload = {
+        'id': doc.id,
+        'ai_status': doc.ai_status,
+        'ai_confidence': doc.ai_confidence,
+        'ai_detected_type': doc.ai_detected_type or '',
+        'ai_summary': doc.ai_summary or '',
+        'ai_issues': result.get('issues') or [],
+        'ai_checked_at': doc.ai_checked_at.strftime('%d %b %Y, %I:%M %p') if doc.ai_checked_at else '',
+    }
+    if request.is_json or 'application/json' in (request.headers.get('Accept') or '') or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify(payload), 200
+
+    flash(f"AI check complete: {payload['ai_status']} ({payload['ai_confidence']}%)", 'info')
+    return redirect(request.referrer or url_for('admin.verification'))
 
 
 # ---------------------------------------------------------------------------
