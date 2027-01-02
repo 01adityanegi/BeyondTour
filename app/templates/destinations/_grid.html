@@ -1,26 +1,44 @@
 {% if destinations %}
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
   {% for dest in destinations %}
-  <a href="{{ url_for('destinations.detail', dest_id=dest.id) }}"
-     class="group bg-surface rounded-card overflow-hidden shadow-card card-hover border border-stone/40 flex flex-col justify-between">
-    <div>
-      <div class="relative h-56 overflow-hidden">
-        <img src="{{ dest.cover_image_url or 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600&q=80' }}"
-             alt="{{ dest.name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-             loading="lazy">
-        <div class="absolute top-3 left-3 flex gap-2">
-          <span class="px-3 py-1 rounded-full text-xs font-semibold
-            {% if dest.region == 'kumaon' %}bg-pine/90 text-ivory{% else %}bg-sage/90 text-white{% endif %} backdrop-blur-sm uppercase tracking-wider">
-            {{ dest.region | capitalize }}
-          </span>
-        </div>
-        {% if dest.category %}
-        <div class="absolute top-3 right-3">
-          <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-black/60 text-ivory backdrop-blur-sm capitalize">
-            {{ dest.category }}
-          </span>
-        </div>
-        {% endif %}
+  <div class="group relative bg-surface rounded-card overflow-hidden shadow-card card-hover border border-stone/40 flex flex-col justify-between">
+    <!-- Quick Wishlist Toggle -->
+    <div class="absolute top-3 right-3 z-10">
+      {% if current_user.is_authenticated %}
+        {% set saved = dest.id in (wishlisted_ids or []) %}
+        {% set target_type = 'destination' %}
+        {% set target_id = dest.id %}
+        {% set variant = 'icon' %}
+        {% include 'wishlist/_button.html' %}
+      {% else %}
+        <a href="{{ url_for('auth.login', next=request.full_path) }}"
+           aria-label="Sign in to save to wishlist"
+           title="Sign in to save to wishlist"
+           class="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 shadow-sm border bg-white/90 backdrop-blur-sm text-charcoal/70 hover:text-terracotta border-white/60 hover:bg-white">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+          </svg>
+        </a>
+      {% endif %}
+    </div>
+
+    <a href="{{ url_for('destinations.detail', dest_id=dest.id) }}" class="block flex-1 flex flex-col">
+      <div>
+        <div class="relative h-56 overflow-hidden">
+          <img src="{{ dest.cover_image_url or 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600&q=80' }}"
+               alt="{{ dest.name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+               loading="lazy">
+          <div class="absolute top-3 left-3 flex gap-1.5 flex-wrap pr-12">
+            <span class="px-3 py-1 rounded-full text-xs font-semibold
+              {% if dest.region == 'kumaon' %}bg-pine/90 text-ivory{% else %}bg-sage/90 text-white{% endif %} backdrop-blur-sm uppercase tracking-wider">
+              {{ dest.region | capitalize }}
+            </span>
+            {% if dest.category %}
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-black/60 text-ivory backdrop-blur-sm capitalize">
+              {{ dest.category }}
+            </span>
+            {% endif %}
+          </div>
         {% if dest.altitude_m %}
         <div class="absolute bottom-3 right-3">
           <span class="px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-ivory text-xs flex items-center gap-1">
@@ -66,7 +84,8 @@
         <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
       </span>
     </div>
-  </a>
+    </a>
+  </div>
   {% endfor %}
 </div>
 {% else %}

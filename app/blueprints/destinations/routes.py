@@ -1,6 +1,7 @@
 from flask import render_template, request, jsonify, abort, redirect, url_for
+from flask_login import current_user
 from app.blueprints.destinations import bp
-from app.models import Destination, Hotel, CultureEntry, FoodItem, Review, Guide
+from app.models import Destination, Hotel, CultureEntry, FoodItem, Review, Guide, Wishlist
 from app.services.weather import get_weather
 from app.services.crowd import compute_crowd_score
 from app.services.best_time import compute_best_time
@@ -78,6 +79,15 @@ DISTRICT_LOOKUP = {
 }
 
 
+def _user_wishlisted_destination_ids() -> set[int]:
+    if not current_user.is_authenticated:
+        return set()
+    rows = Wishlist.query.with_entities(Wishlist.target_id).filter_by(
+        user_id=current_user.id, target_type='destination'
+    ).all()
+    return {r[0] for r in rows}
+
+
 @bp.route('/')
 def index():
     region = request.args.get('region', '').strip()
@@ -132,10 +142,12 @@ def index():
         except Exception:
             crowd_scores[dest.id] = None
 
+    wishlisted_ids = _user_wishlisted_destination_ids()
+
     # HTMX partial response
     if request.headers.get('HX-Request'):
         return render_template('destinations/_grid.html', destinations=destinations,
-                               crowd_scores=crowd_scores)
+                               crowd_scores=crowd_scores, wishlisted_ids=wishlisted_ids)
 
     return render_template(
         'destinations/index.html',
@@ -145,6 +157,7 @@ def index():
         active_category=category,
         districts=DISTRICTS_DATA,
         crowd_scores=crowd_scores,
+        wishlisted_ids=wishlisted_ids,
         title='Destinations — Beyond Tour'
     )
 
@@ -152,10 +165,19 @@ def index():
 @bp.route('/<int:dest_id>')
 def detail(dest_id):
     dest = Destination.query.get_or_404(dest_id)
+    hotel_filters = [Hotel.destination_id == dest.id]
+    if dest.district:
+        hotel_filters.append(Hotel.district.ilike(f'%{dest.district}%'))
+        dist_lower = dest.district.lower()
+        for key, terms in DISTRICT_LOOKUP.items():
+            if key in dist_lower or any(t in dist_lower for t in terms):
+                for t in terms:
+                    hotel_filters.append(Hotel.district.ilike(f'%{t}%'))
+                break
     nearby_hotels = Hotel.query.filter(
         Hotel.status.in_(['live', 'approved']),
-        (Hotel.destination_id == dest.id) | (Hotel.district == dest.district)
-    ).limit(4).all()
+        db.or_(*hotel_filters),
+    ).order_by(Hotel.rating.desc()).limit(4).all()
 
     # Weather layer
     weather = get_weather(dest.lat, dest.lng, f'dest_{dest.id}')
@@ -181,6 +203,8 @@ def detail(dest_id):
     if not nearby_guides:
         nearby_guides = Guide.query.filter(Guide.status.in_(['live', 'approved'])).order_by(Guide.rating.desc()).limit(2).all()
 
+    is_wishlisted = dest.id in _user_wishlisted_destination_ids()
+
     return render_template(
         'destinations/detail.html',
         dest=dest,
@@ -190,6 +214,7 @@ def detail(dest_id):
         crowd=crowd,
         best_time_info=best_time_info,
         reviews=reviews,
+        is_wishlisted=is_wishlisted,
         title=f'{dest.name} — Beyond Tour'
     )
 
@@ -270,6 +295,8 @@ def district_detail(slug):
         guide_conds.append(Guide.districts_served.ilike(f'%{term}%'))
     district_guides = Guide.query.filter(db.or_(*guide_conds)).order_by(Guide.rating.desc()).all()
 
+    wishlisted_ids = _user_wishlisted_destination_ids()
+
     return render_template(
         'destinations/district_detail.html',
         district=district_info,
@@ -282,5 +309,6 @@ def district_detail(slug):
         crowd_scores=crowd_scores,
         district_crowd=district_crowd,
         best_time_info=best_time_info,
+        wishlisted_ids=wishlisted_ids,
         title=f'{district_name} District — Beyond Tour'
     )

@@ -81,17 +81,17 @@
           <div class="flex items-center justify-between mb-5 pb-2 border-b border-stone">
             <h2 class="font-serif text-2xl font-bold text-charcoal flex items-center gap-2">
               <i data-lucide="home" class="w-6 h-6 text-terracotta"></i>
-              <span>Where to Stay Nearby</span>
+              <span>Where to Stay Nearby{% if dest.district %} in {{ dest.district }}{% endif %}</span>
             </h2>
-            <a href="{{ url_for('hotels.index') }}" class="text-xs text-terracotta hover:underline font-semibold">View all stays</a>
+            <a href="{{ url_for('hotels.index', district=dest.district) }}" class="text-xs text-terracotta hover:underline font-semibold">View all stays</a>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {% for hotel in nearby_hotels %}
             <a href="{{ url_for('hotels.detail', hotel_id=hotel.id) }}"
                class="flex items-center gap-4 bg-surface rounded-2xl shadow-card p-4 card-hover border border-stone/40">
               <img src="{{ hotel.cover_image_url or 'https://images.unsplash.com/photo-1604537529428-15bcbeecfe4d?w=150&q=75' }}"
-                   alt="{{ hotel.name }}" class="w-18 h-18 rounded-xl object-cover flex-shrink-0">
-              <div class="overflow-hidden">
+                   alt="{{ hotel.name }}" class="w-20 h-20 rounded-xl object-cover flex-shrink-0">
+              <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sage/15 text-pine">
                     {{ hotel.hotel_type }}
@@ -103,12 +103,19 @@
                   {% endif %}
                 </div>
                 <h4 class="font-semibold text-charcoal text-sm truncate mt-1">{{ hotel.name }}</h4>
+                {% if hotel.district %}
+                <p class="text-[11px] text-charcoal/55 flex items-center gap-1 truncate mt-0.5">
+                  <i data-lucide="map-pin" class="w-3 h-3 text-terracotta flex-shrink-0"></i>
+                  <span class="truncate">{{ hotel.district }}</span>
+                </p>
+                {% endif %}
                 {% if hotel.price_min %}
                 <p class="text-charcoal font-bold text-xs mt-1">₹{{ hotel.price_min|format_number }} <span class="font-normal text-charcoal/50">/ night</span></p>
                 {% endif %}
               </div>
             </a>
             {% endfor %}
+          </div>
         </div>
         {% endif %}
 
@@ -392,13 +399,19 @@
 
         <!-- Wishlist -->
         <div class="bg-surface rounded-card shadow-card p-5 border border-stone/50">
-          <button class="flex items-center justify-center gap-2 w-full py-2.5 border border-stone rounded-full text-sm font-medium text-charcoal hover:border-terracotta hover:text-terracotta transition-all"
-                  hx-post="{{ url_for('wishlist.toggle') }}"
-                  hx-vals='{"target_type":"destination","target_id":{{ dest.id }}}'
-                  hx-swap="outerHTML">
-            <i data-lucide="heart" class="w-4 h-4 text-terracotta"></i>
-            <span>Save to Wishlist</span>
-          </button>
+          {% if current_user.is_authenticated %}
+            {% set saved = is_wishlisted %}
+            {% set target_type = 'destination' %}
+            {% set target_id = dest.id %}
+            {% set variant = 'pill' %}
+            {% include 'wishlist/_button.html' %}
+          {% else %}
+            <a href="{{ url_for('auth.login', next=request.full_path) }}"
+               class="flex items-center justify-center gap-2 w-full py-2.5 border border-stone rounded-full text-sm font-medium text-charcoal hover:border-terracotta hover:text-terracotta transition-all">
+              <i data-lucide="heart" class="w-4 h-4 text-terracotta"></i>
+              <span>Sign in to Save to Wishlist</span>
+            </a>
+          {% endif %}
         </div>
       </div>
     </div>

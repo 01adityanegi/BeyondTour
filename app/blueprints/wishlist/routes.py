@@ -15,6 +15,7 @@ def index():
 def toggle():
     target_type = request.form.get('target_type')
     target_id = int(request.form.get('target_id', 0))
+    variant = request.form.get('variant', 'icon')
     existing = Wishlist.query.filter_by(
         user_id=current_user.id, target_type=target_type, target_id=target_id
     ).first()
@@ -22,11 +23,11 @@ def toggle():
         db.session.delete(existing)
         db.session.commit()
         if request.headers.get('HX-Request'):
-            return render_template('wishlist/_button.html', saved=False, target_type=target_type, target_id=target_id)
+            return render_template('wishlist/_button.html', saved=False, target_type=target_type, target_id=target_id, variant=variant)
         return jsonify({'saved': False})
     item = Wishlist(user_id=current_user.id, target_type=target_type, target_id=target_id)
     db.session.add(item)
     db.session.commit()
     if request.headers.get('HX-Request'):
-        return render_template('wishlist/_button.html', saved=True, target_type=target_type, target_id=target_id)
+        return render_template('wishlist/_button.html', saved=True, target_type=target_type, target_id=target_id, variant=variant)
     return jsonify({'saved': True})
