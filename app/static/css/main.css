@@ -217,6 +217,16 @@ html, body {
   100% { background-position: -200% 0; }
 }
 
+/* Collapse HTMX skeleton loader when idle so it does not reserve empty whitespace */
+#htmx-skeleton-loader.htmx-indicator {
+  display: none;
+}
+
+.htmx-request #htmx-skeleton-loader.htmx-indicator,
+#htmx-skeleton-loader.htmx-indicator.htmx-request {
+  display: grid;
+}
+
 /* Respect user reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   html {
